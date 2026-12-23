@@ -1,0 +1,31 @@
+name: college-docverify
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: docverify
+      POSTGRES_USER: docverify
+      POSTGRES_PASSWORD: docverify
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docverify -d docverify"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Optional: run the API in a container too.  docker compose --profile full up --build
+  core-api:
+    build: ../services/core-api
+    profiles: ["full"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/docverify
+      DB_USER: docverify
+      DB_PASSWORD: docverify
+    ports: ["8080:8080"]
+
+volumes:
+  pgdata:

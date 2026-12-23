@@ -1,0 +1,11 @@
+# Production profile. Requires JWT_SECRET, DB_* and a real Notifier adapter (SES / SMS) before it will start.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+server:
+  request:
+    header:
+      forwarded:
+        strategy: framework      # we sit behind Caddy/Nginx; trust X-Forwarded-* from the proxy only

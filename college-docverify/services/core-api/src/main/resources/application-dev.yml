@@ -1,0 +1,9 @@
+# Local development only. Never use these values outside your laptop.
+docverify:
+  security:
+    jwt-secret: dev-only-secret-key-change-me-0123456789
+  dev:
+    seed-password: Dev@12345
+logging:
+  level:
+    com.college.docverify: DEBUG
