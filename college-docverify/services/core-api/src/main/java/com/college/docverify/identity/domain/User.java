@@ -9,7 +9,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 @Entity
@@ -40,6 +42,20 @@ public class User {
     @Column(length = 100)
     private String passwordHash;
 
+    /** Encrypted (AES-GCM) Base32 secret. Set when setup starts, trusted only once totpEnabled is true. */
+    @Column(length = 200)
+    private String totpSecret;
+
+    @Column(nullable = false)
+    private boolean totpEnabled;
+
+    private Long lastTotpStep;
+
+    @Column(nullable = false)
+    private int failedLogins;
+
+    private Instant lockedUntil;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -60,14 +76,14 @@ public class User {
         return user;
     }
 
-    /** A staff account (password plus, in the next slice, TOTP). */
+    /** A staff account: password plus an authenticator app (TOTP). */
     public static User staff(String name, String email, Role role, String passwordHash, Instant now) {
         if (role == Role.APPLICANT) {
             throw new IllegalArgumentException("Use User.applicant for applicants");
         }
         User user = new User();
         user.name = name;
-        user.email = email.toLowerCase(java.util.Locale.ROOT);
+        user.email = email.toLowerCase(Locale.ROOT);
         user.role = role;
         user.status = UserStatus.ACTIVE;
         user.passwordHash = passwordHash;
@@ -77,6 +93,73 @@ public class User {
 
     public boolean isActive() {
         return status == UserStatus.ACTIVE;
+    }
+
+    // ---- lockout after repeated failures ----
+
+    public boolean isLocked(Instant now) {
+        return lockedUntil != null && now.isBefore(lockedUntil);
+    }
+
+    public void recordFailedLogin(Instant now, int maxFailures, Duration lockFor) {
+        failedLogins++;
+        if (failedLogins >= maxFailures) {
+            lockedUntil = now.plus(lockFor);
+            failedLogins = 0;
+        }
+    }
+
+    public void recordSuccessfulLogin() {
+        failedLogins = 0;
+        lockedUntil = null;
+    }
+
+    // ---- TOTP ----
+
+    public void beginTotpSetup(String encryptedSecret) {
+        this.totpSecret = encryptedSecret;
+        this.totpEnabled = false;
+        this.lastTotpStep = null;
+    }
+
+    public void enableTotp(long usedStep) {
+        this.totpEnabled = true;
+        this.lastTotpStep = usedStep;
+    }
+
+    public void useTotpStep(long step) {
+        this.lastTotpStep = step;
+    }
+
+    public void resetTotp() {
+        this.totpSecret = null;
+        this.totpEnabled = false;
+        this.lastTotpStep = null;
+    }
+
+    // ---- admin changes ----
+
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public void rename(String name) {
+        this.name = name;
+    }
+
+    public void changeRole(Role newRole) {
+        if (!role.isStaff() || !newRole.isStaff()) {
+            throw new IllegalArgumentException("Only staff roles can be changed to other staff roles");
+        }
+        this.role = newRole;
+    }
+
+    public void disable() {
+        this.status = UserStatus.DISABLED;
+    }
+
+    public void enable() {
+        this.status = UserStatus.ACTIVE;
     }
 
     public UUID getId() {
@@ -105,6 +188,18 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public String getTotpSecret() {
+        return totpSecret;
+    }
+
+    public boolean isTotpEnabled() {
+        return totpEnabled;
+    }
+
+    public Long getLastTotpStep() {
+        return lastTotpStep;
     }
 
     public Instant getCreatedAt() {

@@ -72,7 +72,8 @@ public class SecurityConfig {
         cors.setAllowedOrigins(properties.allowedOrigins());           // only the web app's origin
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "If-Match", "Idempotency-Key"));
-        cors.setExposedHeaders(List.of("ETag", "Location", "X-Trace-Id"));
+                cors.setExposedHeaders(List.of("ETag", "Location", "X-Trace-Id", "Idempotent-Replayed"));
+        cors.setAllowCredentials(true);                                // the refresh cookie travels with PUT/DELETE /auth/session
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", cors);
         return source;
@@ -91,7 +92,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())     // no cookies carry authority here, only the Authorization header
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/otp-requests", "/api/v1/auth/session").permitAll()
+                                                .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/public/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()

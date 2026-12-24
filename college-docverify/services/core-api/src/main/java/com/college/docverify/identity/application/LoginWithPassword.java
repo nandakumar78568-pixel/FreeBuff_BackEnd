@@ -3,56 +3,67 @@ package com.college.docverify.identity.application;
 import com.college.docverify.audit.application.AuditRecorder;
 import com.college.docverify.common.error.DocVerifyException;
 import com.college.docverify.common.security.CurrentUser;
-import com.college.docverify.common.security.IssuedToken;
-import com.college.docverify.common.security.JwtTokenService;
-import com.college.docverify.common.security.Role;
+import com.college.docverify.common.security.SecretCipher;
+import com.college.docverify.common.security.SecurityProperties;
+import com.college.docverify.identity.domain.Totp;
 import com.college.docverify.identity.domain.User;
 import com.college.docverify.identity.domain.UserRepository;
-import java.util.Locale;
-import java.util.Optional;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.OptionalLong;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * POST /auth/session for staff: email plus password.
- * TODO (next slice): TOTP second factor, which the architecture document requires for staff.
- */
+/** POST /auth/session for staff: email + password + the 6-digit code from the authenticator app. */
 @Service
 public class LoginWithPassword {
 
+    private final StaffAuthenticator staff;
     private final UserRepository users;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtTokenService tokens;
+    private final SecretCipher cipher;
+    private final SessionTokens sessions;
     private final AuditRecorder audit;
-    private final String dummyHash;
+    private final SecurityProperties properties;
+    private final Clock clock;
 
-    public LoginWithPassword(UserRepository users, PasswordEncoder passwordEncoder, JwtTokenService tokens,
-            AuditRecorder audit) {
+    public LoginWithPassword(StaffAuthenticator staff, UserRepository users, SecretCipher cipher,
+            SessionTokens sessions, AuditRecorder audit, SecurityProperties properties, Clock clock) {
+        this.staff = staff;
         this.users = users;
-        this.passwordEncoder = passwordEncoder;
-        this.tokens = tokens;
+        this.cipher = cipher;
+        this.sessions = sessions;
         this.audit = audit;
-        this.dummyHash = passwordEncoder.encode("not-a-real-password");   // equalises timing for unknown emails
+        this.properties = properties;
+        this.clock = clock;
     }
 
+    /** noRollbackFor: failure counters and audit rows must survive the 401. */
     @Transactional(noRollbackFor = DocVerifyException.class)
-    public IssuedToken execute(String email, String password) {
-        String normalised = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-        Optional<User> found = normalised.isEmpty() ? Optional.empty() : users.findByEmail(normalised);
+    public Session execute(String email, String password, String totpCode) {
+        Instant now = clock.instant();
+        User user = staff.authenticate(email, password, now);
 
-        String hash = found.map(User::getPasswordHash).orElse(dummyHash);
-        boolean passwordOk = password != null && hash != null && passwordEncoder.matches(password, hash);
-
-        User user = found.orElse(null);
-        if (user == null || !passwordOk || !user.isActive() || user.getRole() == Role.APPLICANT) {
-            audit.record(null, "LOGIN_FAILED", "USER", user == null ? null : user.getId(), "method=password");
-            throw DocVerifyException.unauthorized("invalid-credentials", "Invalid credentials",
-                    "The email or password is wrong.");
+        if (user.isTotpEnabled()) {
+            if (totpCode == null || totpCode.isBlank()) {
+                throw DocVerifyException.unauthorized("totp-required", "Verification code required",
+                        "Enter the 6-digit code from your authenticator app.");
+            }
+            OptionalLong step = Totp.matchStep(cipher.decrypt(user.getTotpSecret()), totpCode.trim(), now,
+                    user.getLastTotpStep());
+            if (step.isEmpty()) {
+                staff.recordFailure(user, now);
+                throw StaffAuthenticator.invalid();
+            }
+            user.useTotpStep(step.getAsLong());
+        } else if (properties.requireStaffTotp()) {
+            throw DocVerifyException.unauthorized("totp-enrollment-required", "Authenticator setup required",
+                    "Set up an authenticator app before you log in.");
         }
 
+        user.recordSuccessfulLogin();
+        users.save(user);
         audit.record(new CurrentUser(user.getId(), user.getRole()), "LOGIN_SUCCEEDED", "USER", user.getId(),
-                "method=password");
-        return tokens.issue(user.getId(), user.getRole());
+                "method=password totp=" + user.isTotpEnabled());
+        return sessions.open(user, now);
     }
 }

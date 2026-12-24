@@ -1,4 +1,7 @@
-# Production profile. Requires JWT_SECRET, DB_* and a real Notifier adapter (SES / SMS) before it will start.
+# Production profile. Requires JWT_SECRET, TOTP_KEY, DB_* and real Notifier, DocumentStorage and ClamAV adapters.
+docverify:
+  security:
+    refresh-cookie-secure: true
 springdoc:
   api-docs:
     enabled: false

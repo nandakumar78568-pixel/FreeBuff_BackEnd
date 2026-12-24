@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
 class ArchitectureTest {
 
     private static final String BASE = "com.college.docverify";
-    private static final List<String> MODULES = List.of("identity", "admission", "audit", "notification");
+       private static final List<String> MODULES =
+            List.of("identity", "admission", "audit", "notification", "documents", "checklist", "consent");
 
     private static JavaClasses classes;
 

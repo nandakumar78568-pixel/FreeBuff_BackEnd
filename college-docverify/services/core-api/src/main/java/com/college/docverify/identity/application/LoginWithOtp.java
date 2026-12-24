@@ -3,8 +3,6 @@ package com.college.docverify.identity.application;
 import com.college.docverify.audit.application.AuditRecorder;
 import com.college.docverify.common.error.DocVerifyException;
 import com.college.docverify.common.security.CurrentUser;
-import com.college.docverify.common.security.IssuedToken;
-import com.college.docverify.common.security.JwtTokenService;
 import com.college.docverify.common.security.Role;
 import com.college.docverify.identity.domain.ContactIdentifier;
 import com.college.docverify.identity.domain.OtpChallenge;
@@ -26,23 +24,23 @@ public class LoginWithOtp {
     private final OtpChallengeRepository challenges;
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenService tokens;
+    private final SessionTokens sessions;
     private final AuditRecorder audit;
     private final Clock clock;
 
     public LoginWithOtp(OtpChallengeRepository challenges, UserRepository users, PasswordEncoder passwordEncoder,
-            JwtTokenService tokens, AuditRecorder audit, Clock clock) {
+            SessionTokens sessions, AuditRecorder audit, Clock clock) {
         this.challenges = challenges;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
-        this.tokens = tokens;
+        this.sessions = sessions;
         this.audit = audit;
         this.clock = clock;
     }
 
     /** noRollbackFor: the failed-attempt counter and the LOGIN_FAILED audit row must survive the 401. */
     @Transactional(noRollbackFor = DocVerifyException.class)
-    public IssuedToken execute(String rawIdentifier, String otp) {
+    public Session execute(String rawIdentifier, String otp) {
         ContactIdentifier contact = ContactIdentifier.parse(rawIdentifier);
         Instant now = clock.instant();
 
@@ -71,7 +69,7 @@ public class LoginWithOtp {
         }
 
         audit.record(new CurrentUser(user.getId(), user.getRole()), "LOGIN_SUCCEEDED", "USER", user.getId(), "method=otp");
-        return tokens.issue(user.getId(), user.getRole());
+        return sessions.open(user, now);
     }
 
     private static DocVerifyException invalidCredentials() {

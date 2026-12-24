@@ -35,15 +35,21 @@ management:
 docverify:
   security:
     jwt-secret: ${JWT_SECRET:}
+    totp-key: ${TOTP_KEY:}          # at least 32 characters; encrypts the staff TOTP secrets
     access-token-ttl: 15m
+    refresh-token-ttl: 7d
+    refresh-cookie-secure: false    # true in production (HTTPS only)
+    require-staff-totp: true        # staff cannot log in until they have set up an authenticator app
     allowed-origins: ${WEB_ORIGIN:http://localhost:5173}
+  consent:
+    notice-version: 2026-12-v1      # change it whenever the privacy notice text changes
   documents:
-    max-size-bytes: 5242880        # 5 MB
+    max-size-bytes: 5242880         # 5 MB
   storage:
-    local-dir: ./data/documents    # dev only; production uses S3 (Part 5)
+    local-dir: ./data/documents     # dev only; production uses S3 (Part 5)
   malware:
     clamav:
-      enabled: false               # set true (and run ClamAV) in staging and production
+      enabled: false                # set true (and run ClamAV) in staging and production
       host: localhost
       port: 3310
 

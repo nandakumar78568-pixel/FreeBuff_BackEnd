@@ -1,9 +1,13 @@
 # Local development only. Never use these values outside your laptop.
+# Local development only. Never use these values outside your laptop.
 docverify:
   security:
     jwt-secret: dev-only-secret-key-change-me-0123456789
+    totp-key: dev-only-totp-key-change-me-0123456789-abcdef
+    require-staff-totp: false      # the seeded staff accounts can log in; you can still enrol one to try TOTP
   dev:
     seed-password: Dev@12345
 logging:
   level:
     com.college.docverify: DEBUG
+

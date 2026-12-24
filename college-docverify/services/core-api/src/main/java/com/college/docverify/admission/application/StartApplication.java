@@ -6,8 +6,10 @@ import com.college.docverify.admission.domain.Application;
 import com.college.docverify.admission.domain.ApplicationRepository;
 import com.college.docverify.audit.application.AuditRecorder;
 import com.college.docverify.common.error.DocVerifyException;
+import com.college.docverify.common.model.ConsentPurpose;
 import com.college.docverify.common.security.CurrentUser;
 import com.college.docverify.common.security.Role;
+import com.college.docverify.consent.application.ConsentQueries;
 import java.time.Clock;
 import java.time.Year;
 import java.util.UUID;
@@ -19,13 +21,15 @@ public class StartApplication {
 
     private final ApplicationRepository applications;
     private final AdmissionCategoryRepository categories;
+    private final ConsentQueries consents;
     private final AuditRecorder audit;
     private final Clock clock;
 
     public StartApplication(ApplicationRepository applications, AdmissionCategoryRepository categories,
-            AuditRecorder audit, Clock clock) {
+            ConsentQueries consents, AuditRecorder audit, Clock clock) {
         this.applications = applications;
         this.categories = categories;
+        this.consents = consents;
         this.audit = audit;
         this.clock = clock;
     }
@@ -34,6 +38,10 @@ public class StartApplication {
     public ApplicationView execute(CurrentUser me, UUID categoryId, int year) {
         if (!me.is(Role.APPLICANT)) {
             throw DocVerifyException.forbidden("Only applicants can start an application.");
+        }
+        if (!consents.hasActive(me.id(), ConsentPurpose.ADMISSION_PROCESSING)) {
+            throw DocVerifyException.businessRule("consent-required", "Consent required",
+                    "Accept the privacy notice for admission processing before you start an application.");
         }
         int thisYear = Year.now(clock).getValue();
         if (year < thisYear - 1 || year > thisYear + 1) {
