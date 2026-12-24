@@ -51,6 +51,8 @@ public class Application {
     @Column(length = 120)
     private String parentName;
 
+    private UUID checklistId;   // the version of the checklist that was current when the application was submitted
+
     private Instant submittedAt;
 
     @Column(nullable = false, updatable = false)
@@ -107,7 +109,10 @@ public class Application {
         this.submittedAt = now;
         this.updatedAt = now;
     }
-
+        /** Remembers which checklist version the submission was checked against. */
+    public void pinChecklist(UUID checklistId) {
+        this.checklistId = checklistId;
+    }
     public boolean isOwnedBy(UUID userId) {
         return applicantId.equals(userId);
     }
@@ -132,6 +137,9 @@ public class Application {
 
     public UUID getApplicantId() {
         return applicantId;
+    }
+        public UUID getChecklistId() {
+        return checklistId;
     }
 
     public AdmissionCategory getCategory() {

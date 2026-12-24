@@ -14,6 +14,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # Optional virus scanner:  docker compose --profile scan up -d clamav
+  # then set docverify.malware.clamav.enabled=true. The first start downloads signatures and takes a few minutes.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: ["scan"]
+    ports: ["3310:3310"]
+
   # Optional: run the API in a container too.  docker compose --profile full up --build
   core-api:
     build: ../services/core-api

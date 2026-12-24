@@ -8,9 +8,12 @@ public enum ErrorKind {
     NOT_FOUND(404),
     CONFLICT(409),               // wrong state for this action
     PRECONDITION_FAILED(412),    // stale version (If-Match)
+    PAYLOAD_TOO_LARGE(413),
+    UNSUPPORTED_MEDIA_TYPE(415),
     BUSINESS_RULE(422),          // a business rule failed
     PRECONDITION_REQUIRED(428),  // If-Match header missing
-    TOO_MANY_REQUESTS(429);
+    TOO_MANY_REQUESTS(429),
+    SERVICE_UNAVAILABLE(503);
 
     private final int httpStatus;
 

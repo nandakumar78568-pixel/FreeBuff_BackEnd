@@ -59,7 +59,17 @@ public class DocVerifyException extends RuntimeException {
     public static DocVerifyException tooManyRequests(String detail) {
         return new DocVerifyException(ErrorKind.TOO_MANY_REQUESTS, "too-many-requests", "Too many requests", detail, List.of());
     }
+    public static DocVerifyException payloadTooLarge(String detail) {
+        return new DocVerifyException(ErrorKind.PAYLOAD_TOO_LARGE, "file-too-large", "File too large", detail, List.of());
+    }
 
+    public static DocVerifyException unsupportedMediaType(String detail) {
+        return new DocVerifyException(ErrorKind.UNSUPPORTED_MEDIA_TYPE, "unsupported-file-type", "Unsupported file type", detail, List.of());
+    }
+
+    public static DocVerifyException serviceUnavailable(String code, String title, String detail) {
+        return new DocVerifyException(ErrorKind.SERVICE_UNAVAILABLE, code, title, detail, List.of());
+    }
     /** Returns a copy of this exception that also carries per-field errors. */
     public DocVerifyException withErrors(List<FieldError> fieldErrors) {
         return new DocVerifyException(kind, code, title, getMessage(), fieldErrors);

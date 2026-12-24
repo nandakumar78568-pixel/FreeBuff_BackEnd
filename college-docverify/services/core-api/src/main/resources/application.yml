@@ -13,6 +13,10 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
 
 server:
   port: 8080
@@ -33,6 +37,15 @@ docverify:
     jwt-secret: ${JWT_SECRET:}
     access-token-ttl: 15m
     allowed-origins: ${WEB_ORIGIN:http://localhost:5173}
+  documents:
+    max-size-bytes: 5242880        # 5 MB
+  storage:
+    local-dir: ./data/documents    # dev only; production uses S3 (Part 5)
+  malware:
+    clamav:
+      enabled: false               # set true (and run ClamAV) in staging and production
+      host: localhost
+      port: 3310
 
 logging:
   pattern:
