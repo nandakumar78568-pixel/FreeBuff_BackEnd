@@ -26,7 +26,11 @@ class DevDataSeeder implements ApplicationRunner {
     private final String seedPassword;
 
     DevDataSeeder(UserRepository users, PasswordEncoder passwordEncoder, Clock clock,
-            @Value("${docverify.dev.seed-password}") String seedPassword) {
+            @Value("${docverify.dev.seed-password:}") String seedPassword) {
+        if (seedPassword == null || seedPassword.isBlank()) {
+            throw new IllegalStateException("docverify.dev.seed-password (env SEED_PASSWORD) must be set in dev; "
+                    + "run `bash infra/gen-secrets.sh` and load infra/.env");
+        }
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;

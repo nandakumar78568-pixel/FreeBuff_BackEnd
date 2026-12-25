@@ -1,0 +1,7 @@
+# HTTPS reverse proxy for the Core API (Caddy, free and open source).
+# Local:      https://localhost with Caddy's local CA (browser warns until you trust root.crt).
+# Production: set SITE_ADDRESS=api.yourcollege.example, open ports 80 and 443, and Caddy
+#             obtains and renews a Let's Encrypt certificate automatically.
+{$SITE_ADDRESS:localhost} {
+	reverse_proxy core-api:8080
+}

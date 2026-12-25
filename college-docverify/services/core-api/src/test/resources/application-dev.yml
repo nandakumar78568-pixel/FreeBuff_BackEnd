@@ -1,0 +1,14 @@
+# Test-only values. These are used only by the test suite and never by a running server.
+docverify:
+  security:
+    jwt-secret: test-only-jwt-secret-0123456789abcdef
+    totp-key: test-only-totp-key-0123456789abcdef-ghij
+    require-staff-totp: false
+  verification:
+    qr:
+      secret: test-only-qr-secret-0123456789abcdef
+  dev:
+    seed-password: Dev@12345
+logging:
+  level:
+    com.college.docverify: WARN

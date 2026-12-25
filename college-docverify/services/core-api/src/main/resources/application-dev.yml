@@ -1,16 +1,10 @@
-# Local development only. Never use these values outside your laptop.
-# Local development only. Never use these values outside your laptop.
+# Local development profile. Secrets are NOT stored here.
+# Create them once with `bash infra/gen-secrets.sh` (writes infra/.env, gitignored).
+# With Docker Compose the .env file is read automatically. For `mvn spring-boot:run` load it first:
+#   set -a; . infra/.env; set +a
 docverify:
   security:
-    jwt-secret: dev-only-secret-key-change-me-0123456789
-    totp-key: dev-only-totp-key-change-me-0123456789-abcdef
     require-staff-totp: false      # the seeded staff accounts can log in; you can still enrol one to try TOTP
-  verification:
-    qr:
-      secret: dev-only-qr-secret-change-me-0123456789
-  dev:
-    seed-password: Dev@12345
 logging:
   level:
     com.college.docverify: DEBUG
-

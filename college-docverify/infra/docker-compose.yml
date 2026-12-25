@@ -1,6 +1,9 @@
 # Freebuff stack. Separate project name, volume and host port so it does not
 # collide with the Claude copy (project "college-docverify", port 5432).
-# All services in this file are free and open source: PostgreSQL, SeaweedFS, Redis, FastAPI, Celery.
+# All services in this file are free and open source: PostgreSQL, SeaweedFS, Redis, Caddy, ClamAV, FastAPI, Celery.
+#
+# Secrets are NOT stored here. Create infra/.env once with:  bash infra/gen-secrets.sh
+# (infra/.env is gitignored). Docker Compose reads it automatically.
 name: college-docverify-freebuff
 services:
   postgres:
@@ -8,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: docverify
       POSTGRES_USER: docverify
-      POSTGRES_PASSWORD: docverify
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run bash infra/gen-secrets.sh}
     ports: ["5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql"]
     healthcheck:
@@ -17,12 +20,19 @@ services:
       timeout: 3s
       retries: 10
 
-  # Optional virus scanner:  docker compose --profile scan up -d clamav
-  # then set docverify.malware.clamav.enabled=true. The first start downloads signatures and takes a few minutes.
+  # Virus scanner (full profile). The first start downloads signatures and takes a few minutes;
+  # they are kept in the clamavdata volume. Uploads are refused while clamd is down (fail closed).
   clamav:
     image: clamav/clamav:stable
-    profiles: ["scan"]
-    ports: ["3310:3310"]
+    profiles: ["full"]
+    ports: ["127.0.0.1:3310:3310"]
+    volumes: ["clamavdata:/var/lib/clamav"]
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 300s
 
   # Free S3-compatible object storage (SeaweedFS, Apache-2.0). S3 API: http://localhost:8333.
   # Files go to the bucket "docverify". The S3 gateway requires the same key pair as the app
@@ -34,7 +44,7 @@ services:
     command:
       - |
         cat > /tmp/s3.json <<EOF
-        {"identities":[{"name":"docverify","credentials":[{"accessKey":"${S3_ACCESS_KEY:-docverify}","secretKey":"${S3_SECRET_KEY:-docverify}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+        {"identities":[{"name":"docverify","credentials":[{"accessKey":"${S3_ACCESS_KEY:?Run bash infra/gen-secrets.sh}","secretKey":"${S3_SECRET_KEY:?Run bash infra/gen-secrets.sh}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
         EOF
         exec weed server -s3 -s3.config=/tmp/s3.json -dir=/data
     ports: ["8333:8333"]
@@ -45,8 +55,8 @@ services:
     image: amazon/aws-cli:latest
     depends_on: [seaweedfs]
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-docverify}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-docverify}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Run bash infra/gen-secrets.sh}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Run bash infra/gen-secrets.sh}
       AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
     entrypoint:
       - /bin/sh
@@ -64,10 +74,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # HTTPS reverse proxy (Caddy, Apache-2.0, free). https://localhost uses Caddy's local CA;
+  # in production set SITE_ADDRESS=api.yourcollege.example, open ports 80/443, and Caddy gets a
+  # Let's Encrypt certificate automatically. Details: docs/https-proxy.md.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["full"]
+    depends_on: [core-api]
+    # Host ports can be changed with HTTP_PORT / HTTPS_PORT (for example HTTP_PORT=8088 when port 80 is taken).
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
   # Optional: run the API, the AI service and the worker in containers too.
   #   docker compose --profile full up -d --build
-  # The default service token below is for local dev only. Issue a real one in
-  # production with POST /api/v1/service-tokens (ADMIN) and set AI_SERVICE_TOKEN.
+  # In production remove the "ports" of core-api and ai-service (or bind them to 127.0.0.1) so
+  # only the Caddy proxy is reachable from outside.
   core-api:
     build: ../services/core-api
     profiles: ["full"]
@@ -75,21 +101,32 @@ services:
       postgres: { condition: service_healthy }
       s3-init: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      clamav: { condition: service_healthy }
     environment:
       SPRING_PROFILES_ACTIVE: dev
       DB_URL: jdbc:postgresql://postgres:5432/docverify
       DB_USER: docverify
-      DB_PASSWORD: docverify
+      DB_PASSWORD: ${DB_PASSWORD:?Run bash infra/gen-secrets.sh}
+      JWT_SECRET: ${JWT_SECRET:?Run bash infra/gen-secrets.sh}
+      TOTP_KEY: ${TOTP_KEY:?Run bash infra/gen-secrets.sh}
+      QR_SECRET: ${QR_SECRET:?Run bash infra/gen-secrets.sh}
+      SEED_PASSWORD: ${SEED_PASSWORD:?Run bash infra/gen-secrets.sh}
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-true}
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://localhost}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8000}
-      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkb2N2ZXJpZnktY29yZS1hcGkiLCJzdWIiOiJhaS1zZXJ2aWNlIiwiaWF0IjoxNzk4MTIyMDE4LCJleHAiOjIxMTM0ODIwMTgsImp0aSI6ImRldi1haS1zZXJ2aWNlLXRva2VuIiwicm9sZXMiOlsiU0VSVklDRSJdfQ.BWSzQBsocSZrWv13b1a-aLhxWXZwZ7cXmUWx8eJ9lbw}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?Run bash infra/gen-secrets.sh}
       CORE_API_URL: http://core-api:8080
       STORAGE_TYPE: s3
       S3_ENDPOINT: http://seaweedfs:8333
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-docverify}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-docverify}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-docverify}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Run bash infra/gen-secrets.sh}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Run bash infra/gen-secrets.sh}
       S3_PATH_STYLE: "true"
+      CLAMAV_ENABLED: ${CLAMAV_ENABLED:-true}
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       # Real email (SMTP) and SMS gateway: set host values or a .env file next to this file.
       EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -116,7 +153,7 @@ services:
       - core-api
       - redis
     environment:
-      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkb2N2ZXJpZnktY29yZS1hcGkiLCJzdWIiOiJhaS1zZXJ2aWNlIiwiaWF0IjoxNzk4MTIyMDE4LCJleHAiOjIxMTM0ODIwMTgsImp0aSI6ImRldi1haS1zZXJ2aWNlLXRva2VuIiwicm9sZXMiOlsiU0VSVklDRSJdfQ.BWSzQBsocSZrWv13b1a-aLhxWXZwZ7cXmUWx8eJ9lbw}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?Run bash infra/gen-secrets.sh}
       CORE_API_URL: http://core-api:8080
       AI_BROKER_URL: redis://redis:6379/0
     ports: ["8000:8000"]
@@ -130,7 +167,7 @@ services:
       - redis
     command: ["celery", "-A", "app.celery_app:celery", "worker", "--loglevel=INFO", "--concurrency=2"]
     environment:
-      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkb2N2ZXJpZnktY29yZS1hcGkiLCJzdWIiOiJhaS1zZXJ2aWNlIiwiaWF0IjoxNzk4MTIyMDE4LCJleHAiOjIxMTM0ODIwMTgsImp0aSI6ImRldi1haS1zZXJ2aWNlLXRva2VuIiwicm9sZXMiOlsiU0VSVklDRSJdfQ.BWSzQBsocSZrWv13b1a-aLhxWXZwZ7cXmUWx8eJ9lbw}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?Run bash infra/gen-secrets.sh}
       CORE_API_URL: http://core-api:8080
       AI_BROKER_URL: redis://redis:6379/0
 
@@ -142,7 +179,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     environment:
-      PGPASSWORD: docverify
+      PGPASSWORD: ${DB_PASSWORD:?Run bash infra/gen-secrets.sh}
     entrypoint:
       - /bin/sh
       - -c
@@ -154,8 +191,8 @@ services:
     profiles: ["backup"]
     depends_on: [seaweedfs]
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-docverify}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-docverify}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Run bash infra/gen-secrets.sh}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Run bash infra/gen-secrets.sh}
       AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
     entrypoint:
       - /bin/sh
@@ -168,8 +205,8 @@ services:
     profiles: ["backup"]
     depends_on: [seaweedfs]
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-docverify}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-docverify}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Run bash infra/gen-secrets.sh}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Run bash infra/gen-secrets.sh}
       AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
     entrypoint:
       - /bin/sh
@@ -180,3 +217,6 @@ services:
 volumes:
   pgdata:
   s3data:
+  clamavdata:
+  caddy_data:
+  caddy_config:

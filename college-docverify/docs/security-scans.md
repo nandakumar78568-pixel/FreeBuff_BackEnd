@@ -28,9 +28,11 @@ the SQL/Java code is checked by CodeQL and the unit, architecture and integratio
   HIGH/CRITICAL advisories in base OS packages (`tesseract-ocr` 5.5.0, `util-linux` 2.41.5) with
   no fixed package in Debian 13 yet. The container runs as non-root user `app` (uid 10001).
   CI scans the image with `--ignore-unfixed`; rebuild the image regularly to pick up fixed packages.
-* Secrets: no secrets found in the scanned tree. Dev-only secrets live in `application-dev.yml`
-  and `infra/docker-compose.yml`; production requires `JWT_SECRET`, `TOTP_KEY`, `DB_*`, `S3_*` from
-  the environment (`application-prod.yml` defaults storage to `s3`).
+* Secrets: no secrets found in the scanned tree. Dev secrets are no longer in the repository:
+  `bash infra/gen-secrets.sh` writes strong random values to gitignored `infra/.env`; production
+  injects `JWT_SECRET`, `TOTP_KEY`, `QR_SECRET`, `DB_*`, `S3_*`, `AI_SERVICE_TOKEN` from the
+  environment (`application-prod.yml` defaults storage to `s3` and ClamAV to on). Rotation plan:
+  `docs/secrets-rotation.md`.
 * OWASP ZAP baseline and API scan (live compose stack, `zaproxy/zap-stable`):
   * Core API baseline (`/actuator/health`): **0 FAIL, 1 WARN, 67 PASS**. The WARN is
     `Non-Storable Content` (10049): responses send `Cache-Control: no-store`, which is intended

@@ -39,7 +39,7 @@ docverify:
     access-token-ttl: 15m
     refresh-token-ttl: 7d
     service-token-ttl: 30d          # lifetime of a token issued to the AI service (role SERVICE)
-    refresh-cookie-secure: false    # true in production (HTTPS only)
+    refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:false}   # true behind HTTPS (production and the Caddy proxy)
     require-staff-totp: true        # staff cannot log in until they have set up an authenticator app
     allowed-origins: ${WEB_ORIGIN:http://localhost:5173}
   consent:
@@ -61,7 +61,7 @@ docverify:
       connect-timeout-ms: 2000
       read-timeout-ms: 4000
     qr:
-      secret: ${QR_SECRET:}                     # HMAC secret for DVQR codes (dev value in application-dev.yml)
+      secret: ${QR_SECRET:}                     # HMAC secret for DVQR codes; at least 32 characters in production
     retry:
       max-attempts: 3
       backoff-ms: 200
@@ -96,11 +96,14 @@ docverify:
       access-key: ${S3_ACCESS_KEY:}
       secret-key: ${S3_SECRET_KEY:}
       path-style: ${S3_PATH_STYLE:true}      # true for self-hosted S3 (SeaweedFS, MinIO); false for Amazon S3 virtual-host style
+  dev:
+    seed-password: ${SEED_PASSWORD:}       # password of the seeded dev staff accounts (dev profile only)
   malware:
     clamav:
-      enabled: false                # set true (and run ClamAV) in staging and production
-      host: localhost
-      port: 3310
+      enabled: ${CLAMAV_ENABLED:false}     # production profile defaults to true; uploads fail closed if clamd is down
+      host: ${CLAMAV_HOST:localhost}
+      port: ${CLAMAV_PORT:3310}
+      timeout-millis: ${CLAMAV_TIMEOUT_MILLIS:15000}
 
 logging:
   pattern:

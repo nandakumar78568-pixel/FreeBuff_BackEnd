@@ -1,9 +1,13 @@
-# Production profile. Requires JWT_SECRET, TOTP_KEY, DB_*, S3_* and real Notifier, DocumentStorage and ClamAV adapters.
+# Production profile. Requires JWT_SECRET, TOTP_KEY, QR_SECRET, DB_*, S3_* and real Notifier,
+# DocumentStorage and ClamAV settings from the environment (see docs/secrets-rotation.md).
 docverify:
   security:
-    refresh-cookie-secure: true
+    refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
   storage:
     type: ${STORAGE_TYPE:s3}
+  malware:
+    clamav:
+      enabled: ${CLAMAV_ENABLED:true}   # ClamAV is required in production; there is no no-op scanner here
 springdoc:
   api-docs:
     enabled: false

@@ -96,7 +96,7 @@ document status moves to the chosen status, and the action is audited as
 | `docverify.verification.digilocker.client-secret` | `DIGILOCKER_CLIENT_SECRET` | API Setu requester client secret |
 | `docverify.verification.digilocker.redirect-uri` | `DIGILOCKER_REDIRECT_URI` | Registered callback URI, for example `https://<api-host>/api/v1/digilocker/callback` |
 | `docverify.verification.digilocker.connect-timeout-ms` / `read-timeout-ms` | - | HTTP timeouts (2000 / 4000) |
-| `docverify.verification.qr.secret` | `QR_SECRET` | HMAC secret for DVQR codes; dev value in `application-dev.yml`; empty: SOURCE_UNAVAILABLE |
+| `docverify.verification.qr.secret` | `QR_SECRET` | HMAC secret for DVQR codes; at least 32 characters in production; empty: SOURCE_UNAVAILABLE |
 | `docverify.verification.retry.max-attempts` / `backoff-ms` | - | retry (3 / 200) |
 | `docverify.verification.circuit.failure-threshold` / `open-seconds` | - | circuit breaker (3 / 30) |
 
