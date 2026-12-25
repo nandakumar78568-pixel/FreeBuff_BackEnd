@@ -25,4 +25,7 @@ public interface DocumentRepository {
     Optional<DocumentVersion> findVersion(UUID documentId, int versionNo);
 
     void deleteVersions(UUID documentId);
+
+    /** True when a file with this sha256 exists in a document of a different application. */
+    boolean isShaInOtherApplication(String sha256, UUID applicationId);
 }

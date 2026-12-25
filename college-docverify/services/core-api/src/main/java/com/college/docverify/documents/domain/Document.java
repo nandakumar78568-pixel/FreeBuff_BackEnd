@@ -70,6 +70,12 @@ public class Document {
         this.updatedAt = now;
     }
 
+    /** Moves the document to a new verification status (for example after validation or source check). */
+    public void changeStatus(DocumentStatus status, Instant now) {
+        this.status = status;
+        this.updatedAt = now;
+    }
+
     public UUID getId() {
         return id;
     }

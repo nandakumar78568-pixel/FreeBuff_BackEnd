@@ -1,4 +1,7 @@
-name: college-docverify
+# Freebuff stack. Separate project name, volume and host port so it does not
+# collide with the Claude copy (project "college-docverify", port 5432).
+# All services in this file are free and open source: PostgreSQL, SeaweedFS, Redis, FastAPI, Celery.
+name: college-docverify-freebuff
 services:
   postgres:
     image: postgres:18
@@ -6,7 +9,7 @@ services:
       POSTGRES_DB: docverify
       POSTGRES_USER: docverify
       POSTGRES_PASSWORD: docverify
-    ports: ["5432:5432"]
+    ports: ["5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U docverify -d docverify"]
@@ -21,18 +24,159 @@ services:
     profiles: ["scan"]
     ports: ["3310:3310"]
 
-  # Optional: run the API in a container too.  docker compose --profile full up --build
+  # Free S3-compatible object storage (SeaweedFS, Apache-2.0). S3 API: http://localhost:8333.
+  # Files go to the bucket "docverify". The S3 gateway requires the same key pair as the app
+  # (S3_ACCESS_KEY / S3_SECRET_KEY), so unsigned or changed download links are refused.
+  # Local dev only: keep this port off the public internet in production, or put TLS in front.
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat > /tmp/s3.json <<EOF
+        {"identities":[{"name":"docverify","credentials":[{"accessKey":"${S3_ACCESS_KEY:-docverify}","secretKey":"${S3_SECRET_KEY:-docverify}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+        EOF
+        exec weed server -s3 -s3.config=/tmp/s3.json -dir=/data
+    ports: ["8333:8333"]
+    volumes: ["s3data:/data"]
+
+  # One-shot: creates the bucket "docverify" (idempotent).
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on: [seaweedfs]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-docverify}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-docverify}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "until aws --endpoint-url http://seaweedfs:8333 s3 mb s3://${S3_BUCKET:-docverify} 2>/dev/null || aws --endpoint-url http://seaweedfs:8333 s3 ls s3://${S3_BUCKET:-docverify} >/dev/null 2>&1; do sleep 2; done"
+    restart: "no"
+
+  # Free message broker for the Celery worker (AI service).
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Optional: run the API, the AI service and the worker in containers too.
+  #   docker compose --profile full up -d --build
+  # The default service token below is for local dev only. Issue a real one in
+  # production with POST /api/v1/service-tokens (ADMIN) and set AI_SERVICE_TOKEN.
   core-api:
     build: ../services/core-api
     profiles: ["full"]
     depends_on:
       postgres: { condition: service_healthy }
+      s3-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
     environment:
       SPRING_PROFILES_ACTIVE: dev
       DB_URL: jdbc:postgresql://postgres:5432/docverify
       DB_USER: docverify
       DB_PASSWORD: docverify
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-service:8000}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkb2N2ZXJpZnktY29yZS1hcGkiLCJzdWIiOiJhaS1zZXJ2aWNlIiwiaWF0IjoxNzk4MTIyMDE4LCJleHAiOjIxMTM0ODIwMTgsImp0aSI6ImRldi1haS1zZXJ2aWNlLXRva2VuIiwicm9sZXMiOlsiU0VSVklDRSJdfQ.BWSzQBsocSZrWv13b1a-aLhxWXZwZ7cXmUWx8eJ9lbw}
+      CORE_API_URL: http://core-api:8080
+      STORAGE_TYPE: s3
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-docverify}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-docverify}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-docverify}
+      S3_PATH_STYLE: "true"
+      # Real email (SMTP) and SMS gateway: set host values or a .env file next to this file.
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-25}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@college.example}
+      SMS_GATEWAY_URL: ${SMS_GATEWAY_URL:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_SENDER: ${SMS_SENDER:-COLLEGE}
+      # Real DigiLocker / API Setu requester OAuth (see docs/registration-digilocker.md).
+      DIGILOCKER_CLIENT_ID: ${DIGILOCKER_CLIENT_ID:-}
+      DIGILOCKER_CLIENT_SECRET: ${DIGILOCKER_CLIENT_SECRET:-}
+      DIGILOCKER_REDIRECT_URI: ${DIGILOCKER_REDIRECT_URI:-}
+      # Shared circuit breaker state in Redis (same Redis as the AI queue, separate database 1).
+      CIRCUIT_REDIS_URL: ${CIRCUIT_REDIS_URL:-redis://redis:6379/1}
     ports: ["8080:8080"]
+
+  ai-service:
+    build: ../services/ai-service
+    profiles: ["full"]
+    depends_on:
+      - core-api
+      - redis
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkb2N2ZXJpZnktY29yZS1hcGkiLCJzdWIiOiJhaS1zZXJ2aWNlIiwiaWF0IjoxNzk4MTIyMDE4LCJleHAiOjIxMTM0ODIwMTgsImp0aSI6ImRldi1haS1zZXJ2aWNlLXRva2VuIiwicm9sZXMiOlsiU0VSVklDRSJdfQ.BWSzQBsocSZrWv13b1a-aLhxWXZwZ7cXmUWx8eJ9lbw}
+      CORE_API_URL: http://core-api:8080
+      AI_BROKER_URL: redis://redis:6379/0
+    ports: ["8000:8000"]
+
+  # Celery worker: runs OCR, tamper, duplicate and photo checks in the background.
+  ai-worker:
+    build: ../services/ai-service
+    profiles: ["full"]
+    depends_on:
+      - ai-service
+      - redis
+    command: ["celery", "-A", "app.celery_app:celery", "worker", "--loglevel=INFO", "--concurrency=2"]
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJkb2N2ZXJpZnktY29yZS1hcGkiLCJzdWIiOiJhaS1zZXJ2aWNlIiwiaWF0IjoxNzk4MTIyMDE4LCJleHAiOjIxMTM0ODIwMTgsImp0aSI6ImRldi1haS1zZXJ2aWNlLXRva2VuIiwicm9sZXMiOlsiU0VSVklDRSJdfQ.BWSzQBsocSZrWv13b1a-aLhxWXZwZ7cXmUWx8eJ9lbw}
+      CORE_API_URL: http://core-api:8080
+      AI_BROKER_URL: redis://redis:6379/0
+
+  # Backups (profile "backup"): run infra/backup/backup.sh, or the services by hand.
+  # Files go to infra/backups (gitignored): postgres-<time>.sql.gz and s3/ (bucket copy).
+  db-backup:
+    image: postgres:18
+    profiles: ["backup"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGPASSWORD: docverify
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "pg_dump -h postgres -U docverify -d docverify --no-owner | gzip > /backup/postgres-$$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+    volumes: ["./backups:/backup"]
+
+  s3-backup:
+    image: amazon/aws-cli:latest
+    profiles: ["backup"]
+    depends_on: [seaweedfs]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-docverify}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-docverify}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "aws --endpoint-url http://seaweedfs:8333 s3 sync s3://${S3_BUCKET:-docverify} /backup/s3"
+    volumes: ["./backups:/backup"]
+
+  s3-restore:
+    image: amazon/aws-cli:latest
+    profiles: ["backup"]
+    depends_on: [seaweedfs]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-docverify}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-docverify}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "aws --endpoint-url http://seaweedfs:8333 s3 sync /backup/s3 s3://${S3_BUCKET:-docverify}"
+    volumes: ["./backups:/backup"]
 
 volumes:
   pgdata:
+  s3data:

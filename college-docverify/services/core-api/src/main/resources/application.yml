@@ -4,7 +4,7 @@ spring:
   profiles:
     default: dev
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/docverify}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/docverify}
     username: ${DB_USER:docverify}
     password: ${DB_PASSWORD:docverify}
   jpa:
@@ -38,6 +38,7 @@ docverify:
     totp-key: ${TOTP_KEY:}          # at least 32 characters; encrypts the staff TOTP secrets
     access-token-ttl: 15m
     refresh-token-ttl: 7d
+    service-token-ttl: 30d          # lifetime of a token issued to the AI service (role SERVICE)
     refresh-cookie-secure: false    # true in production (HTTPS only)
     require-staff-totp: true        # staff cannot log in until they have set up an authenticator app
     allowed-origins: ${WEB_ORIGIN:http://localhost:5173}
@@ -45,8 +46,56 @@ docverify:
     notice-version: 2026-12-v1      # change it whenever the privacy notice text changes
   documents:
     max-size-bytes: 5242880         # 5 MB
+  ai:
+    base-url: ${AI_SERVICE_URL:http://localhost:8000}   # FastAPI AI service
+    service-token: ${AI_SERVICE_TOKEN:}                 # bearer token with role SERVICE; the AI service uses it too
+    core-base-url: ${CORE_API_URL:http://localhost:8080} # the AI service fetches files from here
+    connect-timeout-ms: 2000
+    read-timeout-ms: 5000
+  verification:
+    digilocker:
+      api-base-url: ${DIGILOCKER_API_BASE_URL:https://api.digitallocker.gov.in}  # set only if API Setu assigns another host
+      client-id: ${DIGILOCKER_CLIENT_ID:}          # API Setu requester credentials; all three set: real flow
+      client-secret: ${DIGILOCKER_CLIENT_SECRET:}
+      redirect-uri: ${DIGILOCKER_REDIRECT_URI:}    # must match the callback URI registered on API Setu
+      connect-timeout-ms: 2000
+      read-timeout-ms: 4000
+    qr:
+      secret: ${QR_SECRET:}                     # HMAC secret for DVQR codes (dev value in application-dev.yml)
+    retry:
+      max-attempts: 3
+      backoff-ms: 200
+    circuit:
+      failure-threshold: 3
+      open-seconds: 30
+      redis-url: ${CIRCUIT_REDIS_URL:}          # set: share circuit state in Redis; empty: in memory (one instance)
+  notification:
+    email:
+      enabled: ${EMAIL_ENABLED:false}          # true: use SMTP (SES SMTP or a relay); false: log only (dev/test)
+      host: ${SMTP_HOST:localhost}
+      port: ${SMTP_PORT:25}
+      username: ${SMTP_USERNAME:}
+      password: ${SMTP_PASSWORD:}
+      from: ${EMAIL_FROM:no-reply@college.example}
+      starttls: ${SMTP_STARTTLS:false}
+    sms:
+      gateway-url: ${SMS_GATEWAY_URL:}         # set: post JSON to this SMS gateway; empty: log only (dev/test)
+      api-key: ${SMS_API_KEY:}
+      sender: ${SMS_SENDER:COLLEGE}
+    outbox-poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:2000}
+    outbox-initial-delay-ms: 3000
+    outbox-max-attempts: 5
   storage:
-    local-dir: ./data/documents     # dev only; production uses S3 (Part 5)
+    type: ${STORAGE_TYPE:local}              # local (dev/test) or s3 (MinIO or Amazon S3)
+    local-dir: ${STORAGE_LOCAL_DIR:./data/documents}
+    link-ttl-seconds: ${STORAGE_LINK_TTL_SECONDS:300}   # lifetime of a download link
+    s3:
+      endpoint: ${S3_ENDPOINT:}              # S3-compatible server, for example http://localhost:8333 (SeaweedFS); empty: Amazon S3
+      region: ${S3_REGION:us-east-1}
+      bucket: ${S3_BUCKET:docverify}
+      access-key: ${S3_ACCESS_KEY:}
+      secret-key: ${S3_SECRET_KEY:}
+      path-style: ${S3_PATH_STYLE:true}      # true for self-hosted S3 (SeaweedFS, MinIO); false for Amazon S3 virtual-host style
   malware:
     clamav:
       enabled: false                # set true (and run ClamAV) in staging and production

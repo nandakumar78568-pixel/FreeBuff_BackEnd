@@ -4,6 +4,8 @@ import com.college.docverify.common.model.DocumentType;
 import com.college.docverify.common.security.CurrentUser;
 import com.college.docverify.documents.application.DeleteDocument;
 import com.college.docverify.documents.application.DocumentContent;
+import com.college.docverify.documents.application.DocumentLinkView;
+import com.college.docverify.documents.application.DocumentLinks;
 import com.college.docverify.documents.application.DocumentQueries;
 import com.college.docverify.documents.application.DocumentView;
 import com.college.docverify.documents.application.ReplaceDocument;
@@ -13,6 +15,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,13 +38,15 @@ public class DocumentController {
     private final ReplaceDocument replaceDocument;
     private final DeleteDocument deleteDocument;
     private final DocumentQueries queries;
+    private final DocumentLinks links;
 
     public DocumentController(UploadDocument uploadDocument, ReplaceDocument replaceDocument,
-            DeleteDocument deleteDocument, DocumentQueries queries) {
+            DeleteDocument deleteDocument, DocumentQueries queries, DocumentLinks links) {
         this.uploadDocument = uploadDocument;
         this.replaceDocument = replaceDocument;
         this.deleteDocument = deleteDocument;
         this.queries = queries;
+        this.links = links;
     }
 
     /** multipart/form-data with two parts: "type" (for example PHOTO) and "file". */
@@ -81,8 +86,8 @@ public class DocumentController {
     }
 
     /**
-     * The file itself. Every call is written to the audit trail. In production this becomes a short-lived
-     * signed S3 link (Part 5); for now the API streams the bytes after the permission check.
+     * The file itself. Every call is written to the audit trail. For a short-lived direct link
+     * (S3 presigned URL or signed API URL) use POST /documents/{id}/download-links.
      */
     @GetMapping("/documents/{id}/content")
     @PreAuthorize("hasAnyRole('APPLICANT','VERIFIER','ADMISSION_OFFICER')")
@@ -94,5 +99,14 @@ public class DocumentController {
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header("X-Content-Type-Options", "nosniff")
                 .body(content.bytes());
+    }
+
+    /** Creates a short-lived download link (default: current version; TTL from docverify.storage.link-ttl-seconds). */
+    @PostMapping("/documents/{id}/download-links")
+    @PreAuthorize("hasAnyRole('APPLICANT','VERIFIER','ADMISSION_OFFICER')")
+    public ResponseEntity<DocumentLinkView> downloadLink(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+            @RequestParam(required = false) Integer version) {
+        DocumentLinkView view = links.create(CurrentUser.from(jwt), id, version);
+        return ResponseEntity.status(HttpStatus.CREATED).body(view);
     }
 }

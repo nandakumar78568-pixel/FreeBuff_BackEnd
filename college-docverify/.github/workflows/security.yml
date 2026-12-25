@@ -1,0 +1,57 @@
+name: security scans
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  codeql-java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: java-kotlin
+          queries: security-extended
+      - run: mvn -B -DskipTests compile
+        working-directory: services/core-api
+      - uses: github/codeql-action/analyze@v3
+
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      # CVE-2026-137940 in pillow 13.0.0 has no fixed release yet (see docs/security-scans.md).
+      - run: pip-audit -r services/ai-service/requirements.txt --ignore-vuln CVE-2026-137940
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Filesystem scan of the AI service: dependencies, secrets, Dockerfile.
+      - name: Trivy fs (AI service)
+        run: |
+          docker run --rm -v "$PWD/services/ai-service:/scan:ro" aquasec/trivy:latest \
+            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 /scan
+      # Image scan: fails on fixed HIGH/CRITICAL issues; unfixed base image advisories are tracked in docs/security-scans.md.
+      - name: Trivy image (AI service)
+        run: |
+          docker build -t docverify-ai:ci services/ai-service
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest \
+            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 docverify-ai:ci

@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "docverify.security")
 public record SecurityProperties(String jwtSecret, Duration accessTokenTtl, Duration refreshTokenTtl,
-        boolean requireStaffTotp, List<String> allowedOrigins) {
+        Duration serviceTokenTtl, boolean requireStaffTotp, List<String> allowedOrigins) {
 
     public SecurityProperties {
         if (accessTokenTtl == null) {
@@ -14,6 +14,9 @@ public record SecurityProperties(String jwtSecret, Duration accessTokenTtl, Dura
         }
         if (refreshTokenTtl == null) {
             refreshTokenTtl = Duration.ofDays(7);
+        }
+        if (serviceTokenTtl == null) {
+            serviceTokenTtl = Duration.ofDays(30);
         }
         if (allowedOrigins == null) {
             allowedOrigins = List.of();

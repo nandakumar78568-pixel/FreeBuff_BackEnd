@@ -89,13 +89,28 @@ public class SecurityConfig {
 
         http
                 .cors(Customizer.withDefaults())
+                .headers(headers -> {
+                    headers.contentSecurityPolicy(csp -> csp.policyDirectives(
+                            "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                                    + "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; "
+                                    + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
+                    headers.referrerPolicy(referrer -> referrer.policy(
+                            org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER));
+                    headers.permissionsPolicy(permissions -> permissions.policy(
+                            "camera=(), microphone=(), geolocation=(), payment=()"));
+                    headers.addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter(
+                            "Cross-Origin-Resource-Policy", "same-origin"));
+                    headers.addHeaderWriter(new org.springframework.security.web.header.writers.StaticHeadersWriter(
+                            "Cross-Origin-Opener-Policy", "same-origin"));
+                })
                 .csrf(csrf -> csrf.disable())     // no cookies carry authority here, only the Authorization header
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                                                 .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/public/**").permitAll()
+                        .requestMatchers("/api/v1/digilocker/callback").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/internal/**").hasRole("SERVICE")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

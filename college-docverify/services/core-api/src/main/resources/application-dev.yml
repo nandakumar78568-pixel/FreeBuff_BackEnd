@@ -5,6 +5,9 @@ docverify:
     jwt-secret: dev-only-secret-key-change-me-0123456789
     totp-key: dev-only-totp-key-change-me-0123456789-abcdef
     require-staff-totp: false      # the seeded staff accounts can log in; you can still enrol one to try TOTP
+  verification:
+    qr:
+      secret: dev-only-qr-secret-change-me-0123456789
   dev:
     seed-password: Dev@12345
 logging:

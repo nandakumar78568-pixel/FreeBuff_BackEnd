@@ -7,15 +7,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Development and test only: files go to a folder on disk. There is deliberately no DocumentStorage bean under
- * the "prod" profile, so production will not start until the S3 adapter exists.
+ * Development and test: files go to a folder on disk. Selected when docverify.storage.type is
+ * "local" (the default). Set type=s3 to use S3 or MinIO instead.
  */
 @Component
-@Profile({"dev", "test"})
+@ConditionalOnProperty(prefix = "docverify.storage", name = "type", havingValue = "local", matchIfMissing = true)
 class LocalDocumentStorage implements DocumentStorage {
 
     private final Path root;

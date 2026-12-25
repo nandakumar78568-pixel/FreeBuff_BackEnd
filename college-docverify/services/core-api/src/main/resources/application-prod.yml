@@ -1,7 +1,9 @@
-# Production profile. Requires JWT_SECRET, TOTP_KEY, DB_* and real Notifier, DocumentStorage and ClamAV adapters.
+# Production profile. Requires JWT_SECRET, TOTP_KEY, DB_*, S3_* and real Notifier, DocumentStorage and ClamAV adapters.
 docverify:
   security:
     refresh-cookie-secure: true
+  storage:
+    type: ${STORAGE_TYPE:s3}
 springdoc:
   api-docs:
     enabled: false

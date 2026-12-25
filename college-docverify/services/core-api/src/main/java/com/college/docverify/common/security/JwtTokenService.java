@@ -23,17 +23,26 @@ public class JwtTokenService {
     }
 
     public IssuedToken issue(UUID userId, Role role) {
+        return issue(userId.toString(), role, properties.accessTokenTtl());
+    }
+
+    /** A service token for the AI service (role SERVICE). It has no person behind it. */
+    public IssuedToken issueService() {
+        return issue("ai-service", Role.SERVICE, properties.serviceTokenTtl());
+    }
+
+    private IssuedToken issue(String subject, Role role, java.time.Duration ttl) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("docverify-core-api")
-                .subject(userId.toString())
+                .subject(subject)
                 .issuedAt(now)
-                .expiresAt(now.plus(properties.accessTokenTtl()))
+                .expiresAt(now.plus(ttl))
                 .id(UUID.randomUUID().toString())
                 .claim("roles", List.of(role.name()))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-        return new IssuedToken(token, properties.accessTokenTtl().toSeconds());
+        return new IssuedToken(token, ttl.toSeconds());
     }
 }

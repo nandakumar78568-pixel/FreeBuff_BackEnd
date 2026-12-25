@@ -31,8 +31,11 @@ Swagger UI (dev only): http://localhost:8080/swagger-ui.html
 You need JDK 21, Maven 3.9+ and Docker.
 
 ```bash
-cd infra && docker compose up -d postgres
+cd infra && docker compose up -d postgres            # Freebuff stack, host port 5433
 cd ../services/core-api && mvn spring-boot:run        # dev profile is the default
+# The Freebuff stack uses project name college-docverify-freebuff and port 5433.
+# It runs beside the Claude stack (project college-docverify, port 5432).
+# The API default DB_URL already points to localhost:5433.
 mvn verify                                            # unit tests + architecture tests
 ```
 
@@ -72,8 +75,129 @@ curl -i -X POST localhost:8080/api/v1/applications/<id>/submissions -H "Authoriz
   Idempotency-Key, outbox for notifications, documents/upload/S3, checklists and rules, validation, findings, review and
   decisions, DigiLocker, dashboard. See `docs/adr/0001-core-api-structure.md`.
 
+## Phase 2 slice: rules, validation, findings and the AI link (see ADR 0002)
+
+| Module | What works |
+|---|---|
+| `validation` | Versioned rules in the database, `RuleEngine` (REQUIRED_DOCUMENT, MISSING_FIELD, DOCUMENT_EXPIRY, CROSS_DOCUMENT_MATCH), validation runs and results, `GET /applications/{id}/validation-report`, `POST /applications/{id}/validation-runs`, `GET /validation-runs/{id}`, admin rules API (`/api/v1/rules`), AI service client and internal result endpoints |
+| `findings` | Advisory findings with evidence, `GET /applications/{id}/findings`, `PATCH /findings/{id}` (verifier confirms or dismisses, comment required) |
+| `documents` | Extracted fields (value, confidence, page, box) and status change |
+| `ai-service` | FastAPI service: `POST /internal/v1/analysis-jobs` (202), fetches the file, reads PDF text, posts `POST /internal/v1/analysis-results` |
+
+Migration `V5__rules_validation_findings.sql` adds the tables and starter rules. AI link:
+`docverify.ai.base-url`, `docverify.ai.service-token`, `docverify.ai.core-base-url`
+(env `AI_SERVICE_URL`, `AI_SERVICE_TOKEN`, `CORE_API_URL`).
+
+### Run the AI service and the service token
+
+1. Admin issues a service token (shown once, not stored):
+   ```bash
+   curl -X POST localhost:8080/api/v1/service-tokens -H "Authorization: Bearer <admin access token>"
+   ```
+   The answer is `{"token":"...","expiresInSeconds":...}`. The token has role `SERVICE`.
+2. Start the AI service with the same token:
+   ```bash
+   cd services/ai-service
+   docker build -t docverify-ai .
+   docker run -d --name docverify-ai -p 8000:8000 \
+     -e AI_SERVICE_TOKEN=<token> -e CORE_API_URL=http://host.docker.internal:8080 docverify-ai
+   ```
+3. Start the Core API with `AI_SERVICE_URL=http://localhost:8000`, `AI_SERVICE_TOKEN=<token>`,
+   `CORE_API_URL=http://host.docker.internal:8080` (so the AI container can download files).
+
+Or run everything in containers: `cd infra && docker compose --profile full up -d --build`
+(dev token default is in the compose file; change it in production).
+
+## Phase 2 slice: review and notifications (see ADR 0003)
+
+| Module | What works |
+|---|---|
+| `review` | Review queue (`GET /review-queue`, priority first), assignment (`POST /applications/{id}/assignments`), human decisions (`POST /applications/{id}/decisions`: APPROVE, REQUEST_CORRECTION with deadline, REJECT; reason always required), decision history (`GET /applications/{id}/decisions`) |
+| `notification` | Outbox (`outbox_events`) written in the same transaction as the change, scheduled dispatcher with retry, `notifications` table, SMTP email adapter and HTTP SMS adapter (console adapters in dev/test), `GET /notifications` for admin and auditor |
+| `admission` | Status moves after submission: SUBMITTED -> PROCESSING -> UNDER_REVIEW, assignment and correction deadline on the application |
+
+Roles: a verifier can request a correction; only an admission officer can approve or reject.
+Migration `V6__review_notification_outbox.sql` adds the tables and columns.
+Email and SMS settings: `EMAIL_ENABLED`, `SMTP_*`, `EMAIL_FROM`, `SMS_GATEWAY_URL`, `SMS_API_KEY`.
+In dev these messages are printed in the log as `[DEV NOTIFIER] ...`. Setup and free provider
+choices (Brevo SMTP, DLT for SMS): `docs/registration-email-sms.md`.
+
+## Phase 2 slice: source verification (see ADR 0004)
+
+| Module | What works |
+|---|---|
+| `verification` | `VerificationProvider` port with DigiLocker, QR and Manual adapters; `POST /documents/{id}/verification-requests` (202 + `Location`), `GET /verification-requests/{id}`, manual queue `GET /verification-requests?status=MANUAL_REVIEW_REQUIRED`, manual resolution `PATCH /verification-requests/{id}` with `{status, note}` |
+
+Provider choice by document type: DigiLocker for marksheets, degree/diploma/transfer certificates and
+entrance score cards; QR for community/income certificates and ID proof
+(`DVQR.<payload>.<HMAC-SHA256>` line read by the AI service); manual for photo and signature and
+as fallback.
+DigiLocker uses the real API Setu requester OAuth flow (consent redirect with PKCE, token
+exchange, issued-document list, file download, sha256 compare against the uploaded file):
+applicant `POST /api/v1/digilocker/links` returns the DigiLocker consent URL, DigiLocker returns
+to the public `GET /api/v1/digilocker/callback`, and the provider runs on
+`POST /api/v1/documents/{id}/verification-requests`. Different issued copy or no matching issued
+document goes to the manual queue. Registration steps: `docs/registration-digilocker.md`.
+External calls use retry (3 attempts, growing wait) and a per-provider circuit breaker (opens after
+3 failed calls for 30 s, then one trial call). Failure gives document status `SOURCE_UNAVAILABLE`.
+With `CIRCUIT_REDIS_URL` set, the circuit state is shared in Redis across API instances (compose
+default `redis://redis:6379/1`); if Redis is down the API falls back to local state.
+Settings: `DIGILOCKER_CLIENT_ID`, `DIGILOCKER_CLIENT_SECRET`, `DIGILOCKER_REDIRECT_URI`,
+`DIGILOCKER_API_BASE_URL` (optional), `QR_SECRET` (dev value in `application-dev.yml`).
+Migrations `V7__verification_requests.sql` and `V9__digilocker_links.sql` add the tables.
+
+## Phase 2 slice: reporting, public certificate and document links (see ADR 0005)
+
+| Module / part | What works |
+|---|---|
+| `reporting` | Staff dashboard `GET /api/v1/dashboard/summary` (counts by status, category, severity, verification queue; staff roles only), certificate code on approval (`DVC-<16 hex>`), private `GET /api/v1/applications/{id}/certificate`, public check `GET /api/v1/public/certificates/{code}` (masked name, no date of birth) |
+| `documents` | Short-lived download links `POST /api/v1/documents/{id}/download-links` (201): S3 presigned URL, or signed public API URL with local storage; `GET /api/v1/public/documents/{id}/content?version=..&expires=..&signature=..`; expired or changed link returns 403 |
+| storage | `STORAGE_TYPE=local` (default) or `s3`; S3 settings `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_PATH_STYLE`; link lifetime `STORAGE_LINK_TTL_SECONDS` (default 300) |
+
+Production profile defaults to `s3`. `infra/docker-compose.yml` runs SeaweedFS (free S3-compatible
+server, Apache-2.0) on port 8333 and creates the bucket `docverify`. The S3 gateway requires the
+same key pair as the API (`S3_ACCESS_KEY`, `S3_SECRET_KEY`), so unsigned or changed links get 403.
+Migration `V8__reporting_public_certificates.sql` adds the table.
+
+## Phase 2 slice: AI checks and Celery worker (see ADR 0006)
+
+AI service (all free and open source): Tesseract OCR + pypdfium2 for images and scanned PDFs;
+tamper check (editor metadata + error-level analysis, OpenCV/Pillow); dHash perceptual hash;
+QR decode with OpenCV; photo check (face count and minimum size, Haar cascade); signature ink check.
+Markers go back to the Core API, which raises advisory findings: `TAMPER_SUSPECTED` (HIGH),
+`DUPLICATE_DOCUMENT` (HIGH for the same sha256, MEDIUM for the same perceptual hash in another
+application), `PHOTO_CHECK` (MEDIUM) and `DOCUMENT_TYPE_MISMATCH` (HIGH).
+
+Celery + Redis run the jobs in the background (`ai-worker` in compose). Settings: `AI_BROKER_URL`
+(default `redis://localhost:6379/0`; empty runs jobs in the API process), `AI_TASK_ALWAYS_EAGER`.
+
+## Phase 2 slice: quality (see ADR 0007 and docs/security-scans.md)
+
+* Integration tests with Testcontainers and a real PostgreSQL (`CoreApiIntegrationTest`), the S3
+  adapter with SeaweedFS (`S3StorageIntegrationTest`) and the OpenAPI contract
+  (`OpenApiContractTest`, file `docs/openapi.yaml`).
+* Regenerate the contract: `mvn -B test -Dtest=OpenApiContractTest -Dopenapi.update=true`.
+* Free security scans: pip-audit, Trivy, CodeQL (`.github/workflows/security.yml`) and OWASP ZAP
+  baseline (local). Commands and latest results: `docs/security-scans.md`.
+
+## Operations: backups, retention and security scans
+
+* Backups: `bash infra/backup/backup.sh` (PostgreSQL dump + SeaweedFS bucket copy into
+  `infra/backups/`, old backups pruned after `BACKUP_RETENTION_DAYS`, default 14).
+  Restore: `bash infra/backup/restore.sh [dump] [--storage]`.
+* Document retention: `bash infra/backup/retention.sh` (dry run) and `--apply` deletes stored
+  files older than `RETENTION_DAYS` (default 365); database rows stay.
+* Bucket policy: SeaweedFS identity in compose; `infra/s3/bucket-policy.json` for Amazon S3.
+  Details and schedules: `docs/backup-restore.md`.
+* Security headers on Core API and AI service (CSP, Referrer-Policy, Permissions-Policy,
+  Cross-Origin-Resource-Policy/Opener-Policy, no server version header).
+* OWASP ZAP baseline and API scan run against the live stack; results and commands:
+  `docs/security-scans.md`, ADR 0008.
+
 ## Next slices
 
-1. `documents` (upload, versions, S3 storage interface, SHA-256, ClamAV hook) and `checklist` (versioned, data-driven).
-2. `validation` rule engine and the contract with the AI service (`/internal/v1/analysis-jobs`).
-3. `findings`, `review` queue and `decisions` (human only), correction notices.
+1. OCR language packs and a trained field model; stronger face and liveness checks.
+2. A web front end for applicants, reviewers and the public check page.
+
+Registration steps done by the college: `docs/registration-digilocker.md` (API Setu requester)
+and `docs/registration-email-sms.md` (SMTP and SMS gateway).

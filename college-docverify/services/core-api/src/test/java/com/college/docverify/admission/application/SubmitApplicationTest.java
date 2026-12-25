@@ -27,6 +27,7 @@ import java.util.EnumSet;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 class SubmitApplicationTest {
 
@@ -36,8 +37,9 @@ class SubmitApplicationTest {
     private final ChecklistQueries checklists = mock(ChecklistQueries.class);
     private final DocumentQueries documents = mock(DocumentQueries.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final SubmitApplication submit = new SubmitApplication(applications, checklists, documents, audit,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            events, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void missingRequiredDocumentsAreListedAndNothingIsSaved() {

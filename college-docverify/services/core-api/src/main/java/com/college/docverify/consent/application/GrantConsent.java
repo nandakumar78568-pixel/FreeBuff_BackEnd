@@ -8,6 +8,7 @@ import com.college.docverify.common.security.Role;
 import com.college.docverify.consent.domain.Consent;
 import com.college.docverify.consent.domain.ConsentRepository;
 import java.time.Clock;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,23 @@ public class GrantConsent {
         Consent consent = consents.findActive(me.id(), purpose).orElseGet(() -> {
             Consent saved = consents.save(Consent.grant(me.id(), purpose, noticeVersion, clock.instant()));
             audit.record(me, "CONSENT_GRANTED", "CONSENT", saved.getId(), "purpose=" + purpose + " notice=" + noticeVersion);
+            return saved;
+        });
+        return ConsentView.from(consent);
+    }
+
+    /**
+     * Records the DIGILOCKER_FETCH consent after the applicant approved it on the DigiLocker
+     * portal (OAuth callback). There is no logged-in actor in that browser callback, so the
+     * audit row has no actor; the notice version names the source.
+     */
+    @Transactional
+    public ConsentView grantFromDigiLocker(UUID userId) {
+        Consent consent = consents.findActive(userId, ConsentPurpose.DIGILOCKER_FETCH).orElseGet(() -> {
+            Consent saved = consents.save(Consent.grant(userId, ConsentPurpose.DIGILOCKER_FETCH,
+                    "digilocker-oauth", clock.instant()));
+            audit.record(null, "CONSENT_GRANTED", "CONSENT", saved.getId(),
+                    "purpose=DIGILOCKER_FETCH notice=digilocker-oauth");
             return saved;
         });
         return ConsentView.from(consent);

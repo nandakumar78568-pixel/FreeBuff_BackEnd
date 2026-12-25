@@ -8,8 +8,10 @@ import com.college.docverify.common.error.DocVerifyException;
 import com.college.docverify.common.paging.PageParams;
 import com.college.docverify.common.paging.PageResult;
 import com.college.docverify.common.security.CurrentUser;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,12 @@ public class ApplicationQueries {
         return ApplicationView.from(ApplicationAccess.loadReadable(applications, me, id));
     }
 
+    /** System use only (background validation after an AI result). No user check. */
+    public ApplicationView applicationForSystem(UUID id) {
+        return ApplicationView.from(applications.findById(id)
+                .orElseThrow(() -> DocVerifyException.notFound("Application not found.")));
+    }
+
     public PageResult<ApplicationView> search(CurrentUser me, ApplicationStatus status, UUID categoryId,
             Integer year, String sort, PageParams page) {
         UUID applicantFilter;
@@ -61,5 +69,16 @@ public class ApplicationQueries {
 
     public List<CategoryView> categories() {
         return categories.findAllActive().stream().map(CategoryView::from).toList();
+    }
+
+    /** Counts for the dashboard: total, per status and per category code. */
+    public ApplicationStats stats() {
+        Map<String, Long> byStatus = new LinkedHashMap<>();
+        for (ApplicationStatus status : ApplicationStatus.values()) {
+            byStatus.put(status.name(), 0L);
+        }
+        applications.countByStatus().forEach((status, count) -> byStatus.put(status.name(), count));
+        Map<String, Long> byCategory = new TreeMap<>(applications.countByCategoryCode());
+        return new ApplicationStats(applications.countAll(), byStatus, byCategory);
     }
 }

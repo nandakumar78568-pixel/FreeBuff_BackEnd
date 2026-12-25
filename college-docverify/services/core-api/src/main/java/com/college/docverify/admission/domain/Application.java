@@ -55,6 +55,17 @@ public class Application {
 
     private Instant submittedAt;
 
+    /** Reviewer who owns this case in the review queue. Null means unassigned. */
+    @Column(name = "assigned_reviewer_id")
+    private UUID assignedReviewerId;
+
+    @Column(name = "assigned_at")
+    private Instant assignedAt;
+
+    /** Deadline the applicant got with a correction request. Cleared on the next submission. */
+    @Column(name = "correction_deadline")
+    private Instant correctionDeadline;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -108,7 +119,66 @@ public class Application {
         this.status = next;
         this.submittedAt = now;
         this.updatedAt = now;
+        this.correctionDeadline = null;       // a resubmission starts the review again
+        this.assignedReviewerId = null;
+        this.assignedAt = null;
     }
+
+    /** SUBMITTED -> PROCESSING. Called by the validation pipeline after submission. */
+    public void startProcessing(Instant now) {
+        this.status = status.transitionTo(ApplicationStatus.PROCESSING);
+        this.updatedAt = now;
+    }
+
+    /** PROCESSING -> UNDER_REVIEW. Called when the AI analysis results are in. */
+    public void startReview(Instant now) {
+        this.status = status.transitionTo(ApplicationStatus.UNDER_REVIEW);
+        this.updatedAt = now;
+    }
+
+    /** A verifier or admission officer takes the case. Only while it is still waiting for a decision. */
+    public void assignReviewer(UUID reviewerId, Instant now) {
+        if (!isWaitingForReview()) {
+            throw DocVerifyException.conflict("application-not-in-review", "Application is not in review",
+                    "An application can only be assigned in SUBMITTED, PROCESSING or UNDER_REVIEW, not in "
+                            + status + ".");
+        }
+        this.assignedReviewerId = reviewerId;
+        this.assignedAt = now;
+        this.updatedAt = now;
+    }
+
+    public boolean isWaitingForReview() {
+        return status == ApplicationStatus.SUBMITTED || status == ApplicationStatus.PROCESSING
+                || status == ApplicationStatus.UNDER_REVIEW;
+    }
+
+    /**
+     * A human decision: APPROVED, REJECTED or CORRECTION_REQUESTED (with a deadline).
+     * PROCESSING and SUBMITTED move to UNDER_REVIEW first, through the same state machine.
+     */
+    public void decide(ApplicationStatus outcome, Instant deadline, Instant now) {
+        if (outcome != ApplicationStatus.APPROVED && outcome != ApplicationStatus.REJECTED
+                && outcome != ApplicationStatus.CORRECTION_REQUESTED) {
+            throw new IllegalArgumentException("A decision is APPROVED, REJECTED or CORRECTION_REQUESTED");
+        }
+        if (status == ApplicationStatus.SUBMITTED) {
+            startProcessing(now);
+        }
+        if (status == ApplicationStatus.PROCESSING) {
+            startReview(now);
+        }
+        if (outcome == ApplicationStatus.CORRECTION_REQUESTED) {
+            if (deadline == null || !deadline.isAfter(now)) {
+                throw DocVerifyException.businessRule("deadline-required", "Deadline required",
+                        "A correction request needs a deadline in the future.");
+            }
+            this.correctionDeadline = deadline;
+        }
+        this.status = status.transitionTo(outcome);
+        this.updatedAt = now;
+    }
+
         /** Remembers which checklist version the submission was checked against. */
     public void pinChecklist(UUID checklistId) {
         this.checklistId = checklistId;
@@ -168,6 +238,18 @@ public class Application {
 
     public Instant getSubmittedAt() {
         return submittedAt;
+    }
+
+    public UUID getAssignedReviewerId() {
+        return assignedReviewerId;
+    }
+
+    public Instant getAssignedAt() {
+        return assignedAt;
+    }
+
+    public Instant getCorrectionDeadline() {
+        return correctionDeadline;
     }
 
     public Instant getCreatedAt() {

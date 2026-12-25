@@ -66,4 +66,12 @@ class DocumentRepositoryAdapter implements DocumentRepository {
         versions.deleteByDocumentId(documentId);
         versions.flush();
     }
+
+    @Override
+    public boolean isShaInOtherApplication(String sha256, UUID applicationId) {
+        if (sha256 == null || sha256.isBlank()) {
+            return false;
+        }
+        return versions.existsShaInOtherApplication(sha256, applicationId);
+    }
 }

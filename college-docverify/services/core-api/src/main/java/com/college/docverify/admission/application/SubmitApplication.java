@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,14 +29,16 @@ public class SubmitApplication {
     private final ChecklistQueries checklists;
     private final DocumentQueries documents;
     private final AuditRecorder audit;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public SubmitApplication(ApplicationRepository applications, ChecklistQueries checklists,
-            DocumentQueries documents, AuditRecorder audit, Clock clock) {
+            DocumentQueries documents, AuditRecorder audit, ApplicationEventPublisher events, Clock clock) {
         this.applications = applications;
         this.checklists = checklists;
         this.documents = documents;
         this.audit = audit;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -60,6 +63,10 @@ public class SubmitApplication {
         Application saved = applications.save(application);
         audit.record(me, "APPLICATION_SUBMITTED", "APPLICATION", saved.getId(),
                 "from=" + before + " checklistVersion=" + requirements.version());
+        // Resubmission after a correction request: the correction deadline no longer applies.
+        // It is cleared inside Application.submit; the new checklist gets pinned the same way.
+        // The validation pipeline listens AFTER_COMMIT (see ValidationTriggerListener).
+        events.publishEvent(new ApplicationSubmittedEvent(saved.getId()));
         return ApplicationView.from(saved);
     }
 }

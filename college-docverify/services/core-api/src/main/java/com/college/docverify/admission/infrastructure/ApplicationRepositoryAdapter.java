@@ -7,7 +7,10 @@ import com.college.docverify.admission.domain.ApplicationStatus;
 import com.college.docverify.common.paging.PageResult;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -63,5 +66,44 @@ class ApplicationRepositoryAdapter implements ApplicationRepository {
         Page<Application> result = jpa.findAll(spec, PageRequest.of(page, size, sort));
         return new PageResult<>(result.getContent(), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Override
+    public List<Application> findQueue(Collection<ApplicationStatus> statuses, UUID assigneeId,
+            boolean unassignedOnly) {
+        Specification<Application> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(root.get("status").in(statuses));
+            if (unassignedOnly) {
+                predicates.add(cb.isNull(root.get("assignedReviewerId")));
+            } else if (assigneeId != null) {
+                predicates.add(cb.equal(root.get("assignedReviewerId"), assigneeId));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        return jpa.findAll(spec, Sort.by(Sort.Direction.ASC, "submittedAt"));
+    }
+
+    @Override
+    public long countAll() {
+        return jpa.count();
+    }
+
+    @Override
+    public Map<ApplicationStatus, Long> countByStatus() {
+        Map<ApplicationStatus, Long> counts = new LinkedHashMap<>();
+        for (Object[] row : jpa.groupByStatus()) {
+            counts.put((ApplicationStatus) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
+    }
+
+    @Override
+    public Map<String, Long> countByCategoryCode() {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (Object[] row : jpa.groupByCategoryCode()) {
+            counts.put((String) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
     }
 }

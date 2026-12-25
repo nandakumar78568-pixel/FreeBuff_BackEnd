@@ -1,0 +1,2444 @@
+openapi: 3.1.0
+info:
+  title: OpenAPI definition
+  version: v0
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+paths:
+  /api/v1/rules/{code}:
+    put:
+      tags:
+      - rule-controller
+      operationId: replace
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RuleView"
+  /api/v1/auth/session:
+    put:
+      tags:
+      - auth-controller
+      operationId: renew
+      parameters:
+      - name: refresh_token
+        in: cookie
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+    post:
+      tags:
+      - auth-controller
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+    delete:
+      tags:
+      - auth-controller
+      operationId: logout
+      parameters:
+      - name: refresh_token
+        in: cookie
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+  /internal/v1/analysis-results:
+    post:
+      tags:
+      - internal-analysis-controller
+      operationId: analysisResult
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalysisResultRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AnalysisAccepted"
+  /api/v1/users:
+    get:
+      tags:
+      - user-controller
+      operationId: list
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - APPLICANT
+          - VERIFIER
+          - ADMISSION_OFFICER
+          - ADMIN
+          - AUDITOR
+          - SERVICE
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResultUserAdminView"
+    post:
+      tags:
+      - user-controller
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserAdminView"
+  /api/v1/users/{id}/totp-resets:
+    post:
+      tags:
+      - user-controller
+      operationId: resetTotp
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+  /api/v1/service-tokens:
+    post:
+      tags:
+      - service-token-controller
+      operationId: create_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ServiceTokenView"
+  /api/v1/rules:
+    get:
+      tags:
+      - rule-controller
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RuleView"
+    post:
+      tags:
+      - rule-controller
+      operationId: create_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishRuleRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RuleView"
+  /api/v1/me/password-changes:
+    post:
+      tags:
+      - me-controller
+      operationId: changePassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+  /api/v1/documents/{id}/versions:
+    post:
+      tags:
+      - document-controller
+      operationId: replace_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DocumentView"
+  /api/v1/documents/{id}/download-links:
+    post:
+      tags:
+      - document-controller
+      operationId: downloadLink
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DocumentLinkView"
+  /api/v1/documents/{documentId}/verification-requests:
+    post:
+      tags:
+      - verification-controller
+      operationId: start
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VerificationRequestView"
+  /api/v1/digilocker/links:
+    post:
+      tags:
+      - digi-locker-controller
+      operationId: start_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DigiLockerLinkView"
+  /api/v1/consents:
+    get:
+      tags:
+      - consent-controller
+      operationId: list_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConsentView"
+    post:
+      tags:
+      - consent-controller
+      operationId: grant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantConsentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConsentView"
+  /api/v1/checklists:
+    get:
+      tags:
+      - checklist-controller
+      operationId: active
+      parameters:
+      - name: categoryId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChecklistView"
+    post:
+      tags:
+      - checklist-controller
+      operationId: publish
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishChecklistRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChecklistView"
+  /api/v1/auth/totp-setups:
+    post:
+      tags:
+      - auth-controller
+      operationId: startTotpSetup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpSetupRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Setup"
+  /api/v1/auth/totp-confirmations:
+    post:
+      tags:
+      - auth-controller
+      operationId: confirmTotpSetup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpConfirmRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+  /api/v1/auth/otp-requests:
+    post:
+      tags:
+      - auth-controller
+      operationId: requestOtp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+  /api/v1/applications:
+    get:
+      tags:
+      - application-controller
+      operationId: list_3
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - PROCESSING
+          - UNDER_REVIEW
+          - CORRECTION_REQUESTED
+          - APPROVED
+          - REJECTED
+          - WITHDRAWN
+      - name: categoryId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: year
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResultApplicationView"
+    post:
+      tags:
+      - application-controller
+      operationId: start_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartApplicationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/applications/{id}/submissions:
+    post:
+      tags:
+      - application-controller
+      operationId: submit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /api/v1/applications/{applicationId}/validation-runs:
+    post:
+      tags:
+      - validation-controller
+      operationId: run
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ValidationRunView"
+  /api/v1/applications/{applicationId}/documents:
+    get:
+      tags:
+      - document-controller
+      operationId: list_4
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentView"
+    post:
+      tags:
+      - document-controller
+      operationId: upload
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - TENTH_MARKSHEET
+          - TWELFTH_MARKSHEET
+          - DEGREE_CERTIFICATE
+          - DIPLOMA_CERTIFICATE
+          - TRANSFER_CERTIFICATE
+          - COMMUNITY_CERTIFICATE
+          - INCOME_CERTIFICATE
+          - ENTRANCE_SCORE_CARD
+          - ID_PROOF
+          - PHOTO
+          - SIGNATURE
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DocumentView"
+  /api/v1/applications/{applicationId}/decisions:
+    get:
+      tags:
+      - review-controller
+      operationId: history
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DecisionView"
+    post:
+      tags:
+      - review-controller
+      operationId: decide
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DecisionView"
+  /api/v1/applications/{applicationId}/assignments:
+    post:
+      tags:
+      - review-controller
+      operationId: assign
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssignmentView"
+  /api/v1/verification-requests/{id}:
+    get:
+      tags:
+      - verification-controller
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VerificationRequestView"
+    patch:
+      tags:
+      - verification-controller
+      operationId: resolve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualResolutionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VerificationRequestView"
+  /api/v1/users/{id}:
+    get:
+      tags:
+      - user-controller
+      operationId: get_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserAdminView"
+    patch:
+      tags:
+      - user-controller
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserAdminView"
+  /api/v1/findings/{id}:
+    get:
+      tags:
+      - finding-controller
+      operationId: get_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FindingView"
+    patch:
+      tags:
+      - finding-controller
+      operationId: dispose
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DispositionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FindingView"
+  /api/v1/applications/{id}:
+    get:
+      tags:
+      - application-controller
+      operationId: get_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+    patch:
+      tags:
+      - application-controller
+      operationId: update_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateApplicationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationView"
+  /internal/v1/documents/{documentId}/content:
+    get:
+      tags:
+      - internal-analysis-controller
+      operationId: documentContent
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/v1/verification-requests:
+    get:
+      tags:
+      - verification-controller
+      operationId: search
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResultVerificationRequestView"
+  /api/v1/validation-runs/{id}:
+    get:
+      tags:
+      - validation-controller
+      operationId: runStatus
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ValidationRunView"
+  /api/v1/review-queue:
+    get:
+      tags:
+      - review-controller
+      operationId: reviewQueue
+      parameters:
+      - name: assignee
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResultQueueItemView"
+  /api/v1/public/documents/{documentId}/content:
+    get:
+      tags:
+      - public-document-controller
+      operationId: content
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: expires
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: signature
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/v1/public/certificates/{code}:
+    get:
+      tags:
+      - public-certificate-controller
+      operationId: check
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PublicCertificateView"
+  /api/v1/notifications:
+    get:
+      tags:
+      - notification-controller
+      operationId: recent
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NotificationView"
+  /api/v1/me:
+    get:
+      tags:
+      - me-controller
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserView"
+  /api/v1/documents/{id}:
+    get:
+      tags:
+      - document-controller
+      operationId: get_4
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DocumentView"
+    delete:
+      tags:
+      - document-controller
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+  /api/v1/documents/{id}/content:
+    get:
+      tags:
+      - document-controller
+      operationId: content_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/v1/digilocker/callback:
+    get:
+      tags:
+      - digi-locker-controller
+      operationId: callback
+      parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/html:
+              schema:
+                type: string
+  /api/v1/dashboard/summary:
+    get:
+      tags:
+      - dashboard-controller
+      operationId: summary
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DashboardSummaryView"
+  /api/v1/checklists/{id}:
+    get:
+      tags:
+      - checklist-controller
+      operationId: get_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ChecklistView"
+  /api/v1/audit-events:
+    get:
+      tags:
+      - audit-controller
+      operationId: search_1
+      parameters:
+      - name: actorId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: entityType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: entityId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResultAuditEventView"
+  /api/v1/applications/{applicationId}/validation-report:
+    get:
+      tags:
+      - validation-controller
+      operationId: report
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ValidationReportView"
+  /api/v1/applications/{applicationId}/findings:
+    get:
+      tags:
+      - finding-controller
+      operationId: list_5
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FindingView"
+  /api/v1/applications/{applicationId}/certificate:
+    get:
+      tags:
+      - certificate-controller
+      operationId: certificate
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CertificateView"
+  /api/v1/admission-categories:
+    get:
+      tags:
+      - category-controller
+      operationId: list_6
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryView"
+  /api/v1/consents/{id}:
+    delete:
+      tags:
+      - consent-controller
+      operationId: withdraw
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+components:
+  schemas:
+    PublishRuleRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        type:
+          type: string
+          enum:
+          - REQUIRED_DOCUMENT
+          - MISSING_FIELD
+          - DOCUMENT_EXPIRY
+          - CROSS_DOCUMENT_MATCH
+        params:
+          type: object
+          additionalProperties: {}
+        severity:
+          type: string
+          minLength: 1
+      required:
+      - code
+      - name
+      - params
+      - severity
+      - type
+    RuleView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - REQUIRED_DOCUMENT
+          - MISSING_FIELD
+          - DOCUMENT_EXPIRY
+          - CROSS_DOCUMENT_MATCH
+        params:
+          type: object
+          additionalProperties: {}
+        severity:
+          type: string
+        version:
+          type: integer
+          format: int32
+        active:
+          type: boolean
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+    AnalysisFieldRequest:
+      type: object
+      properties:
+        field:
+          type: string
+        value:
+          type: string
+        confidence:
+          type: number
+          format: double
+        page:
+          type: integer
+          format: int32
+        box:
+          type: array
+          items:
+            type: integer
+            format: int32
+    AnalysisResultRequest:
+      type: object
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        detectedType:
+          type: string
+        documentStatus:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalysisFieldRequest"
+          minItems: 1
+      required:
+      - fields
+    AnalysisAccepted:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        fieldsStored:
+          type: integer
+          format: int32
+        validationRunId:
+          type: string
+          format: uuid
+    CreateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        role:
+          type: string
+          enum:
+          - APPLICANT
+          - VERIFIER
+          - ADMISSION_OFFICER
+          - ADMIN
+          - AUDITOR
+          - SERVICE
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - name
+      - password
+      - role
+    UserAdminView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        mobile:
+          type: string
+        role:
+          type: string
+          enum:
+          - APPLICANT
+          - VERIFIER
+          - ADMISSION_OFFICER
+          - ADMIN
+          - AUDITOR
+          - SERVICE
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+        totpEnabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    ServiceTokenView:
+      type: object
+      properties:
+        token:
+          type: string
+        expiresInSeconds:
+          type: integer
+          format: int64
+    ChangePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+        newPassword:
+          type: string
+          minLength: 1
+      required:
+      - currentPassword
+      - newPassword
+    DocumentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - TENTH_MARKSHEET
+          - TWELFTH_MARKSHEET
+          - DEGREE_CERTIFICATE
+          - DIPLOMA_CERTIFICATE
+          - TRANSFER_CERTIFICATE
+          - COMMUNITY_CERTIFICATE
+          - INCOME_CERTIFICATE
+          - ENTRANCE_SCORE_CARD
+          - ID_PROOF
+          - PHOTO
+          - SIGNATURE
+        status:
+          type: string
+          enum:
+          - VERIFIED
+          - MISMATCH_DETECTED
+          - EXPIRED
+          - VERIFICATION_PENDING
+          - SOURCE_UNAVAILABLE
+          - MANUAL_REVIEW_REQUIRED
+        currentVersion:
+          type: integer
+          format: int32
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/VersionView"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    VersionView:
+      type: object
+      properties:
+        versionNo:
+          type: integer
+          format: int32
+        mime:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+        uploadedAt:
+          type: string
+          format: date-time
+    DocumentLinkView:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        versionNo:
+          type: integer
+          format: int32
+        storage:
+          type: string
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    VerificationRequestView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - VERIFIED
+          - MISMATCH_DETECTED
+          - EXPIRED
+          - SOURCE_UNAVAILABLE
+          - MANUAL_REVIEW_REQUIRED
+        sourceRef:
+          type: string
+        detail:
+          type: string
+        attempts:
+          type: integer
+          format: int32
+        requestedBy:
+          type: string
+          format: uuid
+        requestedAt:
+          type: string
+          format: date-time
+        respondedAt:
+          type: string
+          format: date-time
+        resolvedBy:
+          type: string
+          format: uuid
+        resolvedAt:
+          type: string
+          format: date-time
+    DigiLockerLinkView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        authorizeUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    GrantConsentRequest:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum:
+          - ADMISSION_PROCESSING
+          - DIGILOCKER_FETCH
+          - COMMUNICATIONS
+      required:
+      - purpose
+    ConsentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          enum:
+          - ADMISSION_PROCESSING
+          - DIGILOCKER_FETCH
+          - COMMUNICATIONS
+        noticeVersion:
+          type: string
+        grantedAt:
+          type: string
+          format: date-time
+        withdrawnAt:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+    Item:
+      type: object
+      properties:
+        documentType:
+          type: string
+          enum:
+          - TENTH_MARKSHEET
+          - TWELFTH_MARKSHEET
+          - DEGREE_CERTIFICATE
+          - DIPLOMA_CERTIFICATE
+          - TRANSFER_CERTIFICATE
+          - COMMUNITY_CERTIFICATE
+          - INCOME_CERTIFICATE
+          - ENTRANCE_SCORE_CARD
+          - ID_PROOF
+          - PHOTO
+          - SIGNATURE
+        required:
+          type: boolean
+        description:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - documentType
+    PublishChecklistRequest:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+          minItems: 1
+      required:
+      - categoryId
+      - items
+    ChecklistView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int32
+        effectiveFrom:
+          type: string
+          format: date
+        active:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+    TotpSetupRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+    Setup:
+      type: object
+      properties:
+        secret:
+          type: string
+        otpauthUri:
+          type: string
+    TotpConfirmRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+        code:
+          type: string
+          minLength: 1
+      required:
+      - code
+      - email
+      - password
+    LoginRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+        otp:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        totp:
+          type: string
+    OtpRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+      required:
+      - identifier
+    StartApplicationRequest:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        year:
+          type: integer
+          format: int32
+          maximum: 2100
+          minimum: 2000
+      required:
+      - categoryId
+      - year
+    ApplicationView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicantId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        categoryCode:
+          type: string
+        categoryName:
+          type: string
+        year:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - PROCESSING
+          - UNDER_REVIEW
+          - CORRECTION_REQUESTED
+          - APPROVED
+          - REJECTED
+          - WITHDRAWN
+        applicantName:
+          type: string
+        dateOfBirth:
+          type: string
+          format: date
+        parentName:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+        assignedReviewerId:
+          type: string
+          format: uuid
+        assignedAt:
+          type: string
+          format: date-time
+        correctionDeadline:
+          type: string
+          format: date-time
+    ValidationRunView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        ruleSetVersion:
+          type: string
+        status:
+          type: string
+          enum:
+          - RUNNING
+          - COMPLETED
+          - FAILED
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        rulesEvaluated:
+          type: integer
+          format: int32
+        failedRules:
+          type: integer
+          format: int32
+        findingCount:
+          type: integer
+          format: int32
+        errorMessage:
+          type: string
+    DecisionRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          minLength: 1
+        reason:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        correctionDeadline:
+          type: string
+          format: date-time
+      required:
+      - outcome
+      - reason
+    DecisionView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        outcome:
+          type: string
+          enum:
+          - APPROVE
+          - REQUEST_CORRECTION
+          - REJECT
+        reason:
+          type: string
+        correctionDeadline:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+    AssignmentRequest:
+      type: object
+      properties:
+        reviewerId:
+          type: string
+          format: uuid
+      required:
+      - reviewerId
+    AssignmentView:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        reviewerName:
+          type: string
+        assignedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+    ManualResolutionRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          minLength: 1
+        note:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - note
+      - status
+    UpdateUserRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+        role:
+          type: string
+          enum:
+          - APPLICANT
+          - VERIFIER
+          - ADMISSION_OFFICER
+          - ADMIN
+          - AUDITOR
+          - SERVICE
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+    DispositionRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          minLength: 1
+        comment:
+          type: string
+          minLength: 1
+      required:
+      - comment
+      - status
+    FindingEvidence:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        field:
+          type: string
+        value:
+          type: string
+        page:
+          type: integer
+          format: int32
+        box:
+          type: array
+          items:
+            type: integer
+            format: int32
+        confidence:
+          type: number
+          format: double
+    FindingView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        runId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+        category:
+          type: string
+          enum:
+          - MISSING_DOCUMENT
+          - MISSING_FIELD
+          - EXPIRED_DOCUMENT
+          - DATA_MISMATCH
+          - DOCUMENT_TYPE_MISMATCH
+          - TAMPER_SUSPECTED
+          - DUPLICATE_DOCUMENT
+          - PHOTO_CHECK
+          - OTHER
+        severity:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+        status:
+          type: string
+        advisory:
+          type: boolean
+        reason:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/FindingEvidence"
+        reviewedBy:
+          type: string
+          format: uuid
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewComment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    UpdateApplicationRequest:
+      type: object
+      properties:
+        applicantName:
+          type: string
+          maxLength: 120
+          minLength: 1
+        dateOfBirth:
+          type: string
+          format: date
+        parentName:
+          type: string
+          maxLength: 120
+          minLength: 1
+    PageResultVerificationRequestView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VerificationRequestView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PageResultUserAdminView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserAdminView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PageResultQueueItemView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueueItemView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    QueueItemView:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        applicantName:
+          type: string
+        categoryCode:
+          type: string
+        categoryName:
+          type: string
+        status:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        assignedReviewerId:
+          type: string
+          format: uuid
+        assignedAt:
+          type: string
+          format: date-time
+        openFindings:
+          type: integer
+          format: int32
+        openHighFindings:
+          type: integer
+          format: int32
+    PublicCertificateView:
+      type: object
+      properties:
+        code:
+          type: string
+        status:
+          type: string
+        categoryCode:
+          type: string
+        admissionYear:
+          type: integer
+          format: int32
+        holderName:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+    NotificationView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        outboxEventId:
+          type: string
+          format: uuid
+        channel:
+          type: string
+        template:
+          type: string
+        recipient:
+          type: string
+        status:
+          type: string
+        payload:
+          type: string
+        error:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        processedAt:
+          type: string
+          format: date-time
+    UserView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        mobile:
+          type: string
+        role:
+          type: string
+          enum:
+          - APPLICANT
+          - VERIFIER
+          - ADMISSION_OFFICER
+          - ADMIN
+          - AUDITOR
+          - SERVICE
+    DashboardSummaryView:
+      type: object
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        totalApplications:
+          type: integer
+          format: int64
+        applicationsByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        applicationsByCategory:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        pendingReviews:
+          type: integer
+          format: int64
+        openFindings:
+          type: integer
+          format: int64
+        openFindingsBySeverity:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        verificationRequestsByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        manualVerificationQueue:
+          type: integer
+          format: int64
+    AuditEventView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        actorRole:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        details:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        ip:
+          type: string
+        traceId:
+          type: string
+    PageResultAuditEventView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEventView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PageResultApplicationView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    Summary:
+      type: object
+      properties:
+        rulesEvaluated:
+          type: integer
+          format: int32
+        passed:
+          type: integer
+          format: int32
+        failed:
+          type: integer
+          format: int32
+        notApplicable:
+          type: integer
+          format: int32
+        findings:
+          type: integer
+          format: int32
+    ValidationReportView:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        runId:
+          type: string
+          format: uuid
+        ruleSetVersion:
+          type: string
+        status:
+          type: string
+          enum:
+          - RUNNING
+          - COMPLETED
+          - FAILED
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        summary:
+          $ref: "#/components/schemas/Summary"
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationResultView"
+    ValidationResultView:
+      type: object
+      properties:
+        ruleCode:
+          type: string
+        ruleVersion:
+          type: integer
+          format: int32
+        ruleName:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - PASS
+          - FAIL
+          - NOT_APPLICABLE
+        message:
+          type: string
+        documentId:
+          type: string
+          format: uuid
+    CertificateView:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        publicPath:
+          type: string
+    CategoryView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
