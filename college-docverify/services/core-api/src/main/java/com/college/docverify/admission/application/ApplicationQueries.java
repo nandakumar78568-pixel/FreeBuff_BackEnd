@@ -24,6 +24,7 @@ public class ApplicationQueries {
     /** API sort names -> entity attribute names. Anything else is rejected, so clients cannot sort by arbitrary columns. */
     private static final Map<String, String> SORTABLE = Map.of(
             "createdAt", "createdAt",
+            "updatedAt", "updatedAt",
             "submittedAt", "submittedAt",
             "status", "status",
             "year", "admissionYear");

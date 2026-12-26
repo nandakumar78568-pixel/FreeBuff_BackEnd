@@ -32,10 +32,13 @@ You need JDK 21, Maven 3.9+ and Docker.
 
 ```bash
 cd infra && bash gen-secrets.sh                       # once: creates infra/.env with strong random secrets
-cd infra && docker compose up -d postgres            # Freebuff stack, host port 5433
+cd infra && docker compose up -d postgres            # Freebuff stack, host port 5433 (always keep it running)
 cd ../services/core-api
-set -a; . ../../infra/.env; set +a                    # load the secrets for mvn spring-boot:run
-mvn spring-boot:run                                   # dev profile is the default
+mvn spring-boot:run                                   # dev profile is the default; reads ../../infra/.env itself
+# Port 8080 is used by the compose core-api. If the full stack runs, stop it first:
+#   cd ../../infra && docker compose --profile full stop && docker compose up -d postgres
+# (stop also stops postgres, so start postgres again)
+# Or use another port: mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8089
 # The Freebuff stack uses project name college-docverify-freebuff and port 5433.
 # It runs beside the Claude stack (project college-docverify, port 5432).
 # The API default DB_URL already points to localhost:5433.

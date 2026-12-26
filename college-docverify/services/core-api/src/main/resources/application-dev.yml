@@ -1,10 +1,16 @@
 # Local development profile. Secrets are NOT stored here.
 # Create them once with `bash infra/gen-secrets.sh` (writes infra/.env, gitignored).
-# With Docker Compose the .env file is read automatically. For `mvn spring-boot:run` load it first:
-#   set -a; . infra/.env; set +a
+# With Docker Compose the .env file is read automatically.
+# For `mvn spring-boot:run` the dev profile reads ../../infra/.env itself (below).
+spring:
+  config:
+    import: optional:file:../../infra/.env[.properties]
 docverify:
   security:
     require-staff-totp: false      # the seeded staff accounts can log in; you can still enrol one to try TOTP
+    # The dev .env sets WEB_ORIGIN=https://localhost (HTTPS proxy).
+    # The Vite dev server runs on http://localhost:5173, so allow both in dev.
+    allowed-origins: ${WEB_ORIGIN:https://localhost},http://localhost:5173,http://127.0.0.1:5173
 logging:
   level:
     com.college.docverify: DEBUG
